@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#04070F",
-  "theme_color": "#04070F",
+  "background_color": "#EAF6FF",
+  "theme_color": "#EAF6FF",
   "categories": [
     "lifestyle",
     "productivity",
