@@ -489,6 +489,10 @@
       '<div class="hero2-foot"><span>今天完成 ' + done + '/' + hs.length + ' 个</span><span>Lv.' + lv.lvl + ' · ' + lv.cur + '/' + lv.need + ' XP</span></div>' +
       '<div class="xpbar2"><i style="width:' + lv.pct + '%"></i></div></div>';
 
+    var dq = QUOTES[dayIndex(k, QUOTES.length)];
+    out += '<div class="quote-card"><div class="q-k">TODAY · 今日一句</div>' +
+      '<div class="q-cn">' + esc(dq.cn) + '</div><div class="q-en">' + esc(dq.en) + '</div></div>';
+
     var ch = todayChallenge(), chState = S.challenges[k];
     var chDone = !!(chState && chState.done);
     out += '<div class="challenge' + (chDone ? ' done' : '') + '">' +
@@ -588,7 +592,7 @@
       var done = doneCount(k);
       var todos = d.todos || [];
       var note = (d.note || '').trim();
-      var q = S.quotes[k] != null ? QUOTES[S.quotes[k]] : null;
+      var q = S.quotes[k] != null ? QUOTES[S.quotes[k]] : QUOTES[dayIndex(k, QUOTES.length)];
       var isToday = k === todayKey();
       return '<div class="tl-item"><div class="tl-dot' + (hasAny(k) ? ' on' : '') + '"></div>' +
         '<div class="tl-body"><div class="tl-head"><b>' + (dt.getMonth() + 1) + '月' + dt.getDate() + '日</b>' +
@@ -1204,8 +1208,8 @@
     var k = todayKey();
     if (S.lottery[k]) { toast('今天抽过了，明天再来'); return; }
     var prizes = [
-      { type: 'coin', v: 10 }, { type: 'coin', v: 20 }, { type: 'coin', v: 30 },
-      { type: 'coin', v: 50 }, { type: 'xp', v: 30 }, { type: 'coin', v: 100 }
+      { type: 'coin', v: 10 }, { type: 'coin', v: 20 }, { type: 'coin', v: 30 }, { type: 'coin', v: 50 },
+      { type: 'xp', v: 30 }, { type: 'coin', v: 100 }, { type: 'coin', v: 15 }, { type: 'xp', v: 20 }
     ];
     var idx = Math.floor(Math.random() * prizes.length);
     var prize = prizes[idx];
@@ -1215,7 +1219,7 @@
       '<div class="whl-tip">转动中…</div>';
     document.body.appendChild(el);
     var wheel = el.querySelector('#wheel');
-    var target = 360 * 5 + (360 - (idx * 60 + 30));
+    var target = 360 * 5 + (360 - (idx * 45 + 22.5));
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { wheel.style.transform = 'rotate(' + target + 'deg)'; });
     });
@@ -1250,31 +1254,78 @@
   function drawCard() {
     var k = todayKey();
     if (S.draw[k]) { toast('今天已经抽过了'); return; }
-    var hs = activeHabits();
-    var r = Math.random(), res;
-    if (hs.length && r < 0.6) {
-      var h = hs[Math.floor(Math.random() * hs.length)];
-      res = { type: 'double', habitId: h.id, name: h.name, emoji: h.emoji };
-    } else if (r < 0.9) {
-      res = { type: 'coin', v: 30 };
-      S.coins = (S.coins || 0) + 30;
-    } else {
-      res = { type: 'xp', v: 50 };
-      S.xp += 50;
+    var N = 5;
+    var overlay = document.createElement('div');
+    overlay.className = 'pickfx';
+    overlay.innerHTML = '<div class="pick-tip">洗牌中…</div><div class="pick-stage" id="pickstage"></div>';
+    document.body.appendChild(overlay);
+    var stage = overlay.querySelector('#pickstage');
+    var tip = overlay.querySelector('.pick-tip');
+    var cards = [];
+
+    for (var i = 0; i < N; i++) {
+      (function (i) {
+        var c = document.createElement('div');
+        c.className = 'pcard';
+        c.innerHTML = '<div class="pface pback">🃏</div><div class="pface pfront"></div>';
+        c.style.transform = 'translate(0px,0px) rotate(' + (Math.random() * 8 - 4) + 'deg)';
+        c.style.zIndex = i;
+        c.addEventListener('click', function () { pick(c); });
+        stage.appendChild(c);
+        cards.push(c);
+      })(i);
     }
-    S.draw[k] = res;
-    save();
-    var icon = res.type === 'double' ? '⭐' : res.type === 'coin' ? '💰' : '⚡';
-    var title = res.type === 'double' ? '双倍卡' : res.type === 'coin' ? ('+' + res.v + ' 金币') : ('+' + res.v + ' 经验');
-    var sub = res.type === 'double' ? ('「' + res.name + '」今天金币翻倍') : '已到账';
-    var el = document.createElement('div');
-    el.className = 'drawfx';
-    el.innerHTML = '<div class="card3d"><div class="face back">🃏<span>抽卡中</span></div>' +
-      '<div class="face front"><div class="f-e">' + icon + '</div><b>' + title + '</b><span>' + esc(sub) + '</span></div></div>';
-    document.body.appendChild(el);
     sfx('flip');
-    setTimeout(function () { burst(innerWidth / 2, innerHeight / 2); sfx('win'); }, 1500);
-    setTimeout(function () { el.remove(); toast(title + (res.type === 'double' ? ' · ' + res.name + ' 双倍' : ''), true); render(); }, 2700);
+    cards.forEach(function (c, i) {
+      setTimeout(function () { c.classList.add('shaking'); }, i * 80);
+      setTimeout(function () { c.classList.remove('shaking'); }, i * 80 + 520);
+    });
+    setTimeout(function () {
+      cards.forEach(function (c, i) {
+        var off = (i - (N - 1) / 2) * 54;
+        var rot = (i - (N - 1) / 2) * 8;
+        c.style.transform = 'translateX(' + off + 'px) rotate(' + rot + 'deg)';
+      });
+      tip.textContent = '选一张，翻开它';
+    }, 1200);
+
+    function pick(card) {
+      if (stage.dataset.picked) return;
+      stage.dataset.picked = '1';
+      cards.forEach(function (c) { if (c !== card) c.classList.add('dim'); });
+      var hs = activeHabits(), r = Math.random(), res;
+      if (hs.length && r < 0.6) {
+        var h = hs[Math.floor(Math.random() * hs.length)];
+        res = { type: 'double', habitId: h.id, name: h.name, emoji: h.emoji };
+      } else if (r < 0.9) {
+        res = { type: 'coin', v: 30 };
+        S.coins = (S.coins || 0) + 30;
+      } else {
+        res = { type: 'xp', v: 50 };
+        S.xp += 50;
+      }
+      S.draw[k] = res;
+      save();
+      var icon = res.type === 'double' ? '⭐' : res.type === 'coin' ? '💰' : '⚡';
+      var title = res.type === 'double' ? '双倍卡' : res.type === 'coin' ? ('+' + res.v + ' 金币') : ('+' + res.v + ' 经验');
+      var sub = res.type === 'double' ? ('「' + res.name + '」今天金币翻倍') : '已到账';
+      card.querySelector('.pfront').innerHTML = '<div class="f-e">' + icon + '</div><b>' + title + '</b><span>' + esc(sub) + '</span>';
+      card.classList.add('picked');
+      sfx('flip');
+      setTimeout(function () { burst(innerWidth / 2, innerHeight / 2 - 40); sfx('win'); }, 500);
+      setTimeout(function () {
+        tip.textContent = '';
+        var btn = document.createElement('button');
+        btn.className = 'pick-done';
+        btn.textContent = res.type === 'double' ? ('收下：' + res.name + ' 双倍') : ('收下 ' + title);
+        btn.addEventListener('click', function () {
+          overlay.remove();
+          toast(title, true);
+          render();
+        });
+        overlay.appendChild(btn);
+      }, 850);
+    }
   }
 
   function weekInfo() {
