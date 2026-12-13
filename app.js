@@ -9,7 +9,7 @@
   var MOODS = ['😞','😕','😐','🙂','😄'];
   var PRESETS = [
     { name:'早起', emoji:'☀️' },
-    { name:'健身', emoji:'💪' },
+    { name:'健身', emoji:'💪', type:'weekly', target:3 },
     { name:'运动 30 分钟', emoji:'🏃' },
     { name:'阅读 20 页', emoji:'📖' },
     { name:'喝水 8 杯', emoji:'💧' },
@@ -894,7 +894,11 @@
     if (!empty) {
       onbSel.forEach(function (n) {
         var p = PRESETS.filter(function (x) { return x.name === n; })[0];
-        if (p) S.habits.push({ id: uid(), name: p.name, emoji: p.emoji, type: 'check', target: 1, unit: '', createdAt: Date.now(), archived: false });
+        if (p) S.habits.push({
+          id: uid(), name: p.name, emoji: p.emoji,
+          type: p.type || 'check', target: p.target || 1, unit: p.unit || '',
+          createdAt: Date.now(), archived: false
+        });
       });
     }
     S.onboarded = true;
