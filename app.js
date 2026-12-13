@@ -37,6 +37,52 @@
     { id:'lv10',   icon:'🛰️', name:'等级 10', test:function (t) { return t.level >= 10; } }
   ];
 
+  // 中英双语激励语（按日期轮换）
+  var QUOTES = [
+    { cn:'今天做一点，明天轻松一点。', en:'A little today makes tomorrow lighter.' },
+    { cn:'别等状态好，先开始，状态会跟上。', en:'Start before you feel ready.' },
+    { cn:'你不是没时间，你是在等一个借口。', en:"It's not time you lack, it's a reason." },
+    { cn:'重复，是普通人最狠的天赋。', en:'Repetition is the sharpest talent.' },
+    { cn:'慢一点没关系，别停就行。', en:'Slow is fine. Stopped is not.' },
+    { cn:'今天赢一次，明天就少怕一点。', en:'Win today, fear less tomorrow.' },
+    { cn:'习惯不是靠意志，是靠次数。', en:'Habits are built by reps, not will.' },
+    { cn:'你不必很厉害才开始。', en:'You do not have to be great to start.' },
+    { cn:'做得不完美，也比没做好。', en:'Done badly beats not done.' },
+    { cn:'把大目标拆成今天这一步。', en:'Break the goal into today.' },
+    { cn:'身体先动，情绪会跟上。', en:'Move first, motivation follows.' },
+    { cn:'每天进步 1%，一年是 37 倍。', en:'1% a day, 37x a year.' },
+    { cn:'你要的不是激情，是稳定。', en:'You need consistency, not hype.' },
+    { cn:'断了一次不算失败，停两次才算。', en:'One miss is not failure. Two is a habit.' },
+    { cn:'先照顾好自己，再谈自律。', en:'Take care of yourself first.' },
+    { cn:'今天的你，正在替明天的你铺路。', en:"Today's you paves tomorrow's road." }
+  ];
+
+  // 每日随机挑战
+  var CHALLENGES = [
+    { cn:'今天多喝两杯水', en:'+2 glasses of water today' },
+    { cn:'睡前把手机放远一点', en:'Put the phone away before bed' },
+    { cn:'走满 6000 步', en:'Walk 6000 steps' },
+    { cn:'认真吃一顿早饭', en:'Eat a proper breakfast' },
+    { cn:'给自己十分钟发呆', en:'Take 10 quiet minutes' },
+    { cn:'今天不喝含糖饮料', en:'No sugary drinks today' },
+    { cn:'拉伸 5 分钟', en:'Stretch for 5 minutes' },
+    { cn:'读完 10 页书', en:'Read 10 pages' },
+    { cn:'23:30 前躺下', en:'Lights out before 23:30' },
+    { cn:'对一个人说句谢谢', en:'Thank someone today' },
+    { cn:'整理一件乱掉的东西', en:'Tidy one messy thing' },
+    { cn:'出门晒 10 分钟太阳', en:'Get 10 minutes of sunlight' }
+  ];
+
+  // 里程碑奖励
+  var MILESTONES = [
+    { days:3,   coins:30,   name:'三日之约' },
+    { days:7,   coins:80,   name:'一周连胜' },
+    { days:14,  coins:160,  name:'半月不破' },
+    { days:30,  coins:400,  name:'满月之心' },
+    { days:66,  coins:1000, name:'习惯养成' },
+    { days:100, coins:2000, name:'百日成金' }
+  ];
+
   /* ---------------- 基础工具 ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -53,7 +99,22 @@
 
   /* ---------------- 状态 ---------------- */
   function blankState() {
-    return { v: 1, createdAt: Date.now(), onboarded: false, name: '', habits: [], days: {}, xp: 0, badges: [], settings: {} };
+    return {
+      v: 1, createdAt: Date.now(), onboarded: false, name: '',
+      habits: [], days: {}, xp: 0, badges: [], settings: {},
+      coins: 0,
+      shop: [
+        { id: uid(), name: '一杯奶茶', emoji: '🧋', cost: 30 },
+        { id: uid(), name: '看一集剧', emoji: '📺', cost: 20 },
+        { id: uid(), name: '买本想看的书', emoji: '📚', cost: 120 }
+      ],
+      redeems: [],
+      savings: { perDay: 5, goal: 200, total: 0 },
+      lottery: {},
+      challenges: {},
+      quotes: {},
+      milestones: []
+    };
   }
   var S = load();
   var storageOK = true;
@@ -72,6 +133,17 @@
     if (!s.days || typeof s.days !== 'object') s.days = {};
     if (!Array.isArray(s.badges)) s.badges = [];
     if (typeof s.xp !== 'number' || !isFinite(s.xp)) s.xp = 0;
+    if (typeof s.coins !== 'number' || !isFinite(s.coins)) s.coins = 0;
+    if (!Array.isArray(s.shop)) s.shop = [];
+    if (!Array.isArray(s.redeems)) s.redeems = [];
+    if (!Array.isArray(s.milestones)) s.milestones = [];
+    if (!s.savings || typeof s.savings !== 'object') s.savings = { perDay: 5, goal: 200, total: 0 };
+    if (typeof s.savings.perDay !== 'number') s.savings.perDay = 5;
+    if (typeof s.savings.goal !== 'number') s.savings.goal = 200;
+    if (typeof s.savings.total !== 'number') s.savings.total = 0;
+    if (!s.lottery || typeof s.lottery !== 'object') s.lottery = {};
+    if (!s.challenges || typeof s.challenges !== 'object') s.challenges = {};
+    if (!s.quotes || typeof s.quotes !== 'object') s.quotes = {};
     s.habits.forEach(function (h) {
       if (!h.id) h.id = uid();
       if (!h.type) h.type = 'check';
@@ -286,101 +358,6 @@
       '</div>';
   }
 
-  function renderToday() {
-    var k = todayKey(), d = day(k), hs = dailyHabits();
-    var done = hs.filter(function (h) { return habitDone(h, d); }).length;
-    var pct = hs.length ? Math.round(done / hs.length * 100) : 0;
-    var wk = activeHabits().filter(function (h) { return h.type === 'weekly'; });
-    var st = globalStreak(), lv = levelInfo(S.xp), now = new Date();
-    var hh = now.getHours();
-    var greet = hh < 5 ? '夜深了' : hh < 11 ? '早上好' : hh < 14 ? '中午好' : hh < 18 ? '下午好' : '晚上好';
-    var week = '日一二三四五六'[now.getDay()];
-    var out = '';
-
-    out += '<div class="hi"><div><div class="date">' + (now.getMonth() + 1) + '月' + now.getDate() + '日 周' + week + '</div>' +
-      '<div class="greet">' + greet + (S.name ? '，<em>' + esc(S.name) + '</em>' : '') + '</div></div>' +
-      '<button class="lvl" data-act="tab" data-tab="stats"><i>⚡</i>Lv.' + lv.lvl + '</button></div>';
-
-    out += '<div class="card hero"><div class="hero-main">' +
-      '<div class="ring" style="--p:' + pct + '"><div class="ring-in"><b>' + pct + '%</b><span>今日完成</span></div></div>' +
-      '<div class="hero-side"><div class="streak"><b>' + st + '</b><span>天连续打卡</span></div>' +
-      '<div class="hero-sub">' + (hs.length ? ('今天完成了 ' + done + '/' + hs.length + ' 个习惯') : '还没有习惯，先去添加一个吧') + '</div>' +
-      '<div class="hero-sub">' + (st === 0 ? '从今天开始，第一天最难也最值。' : st < 3 ? '保持住，别断。' : st < 7 ? '状态不错，继续。' : st < 30 ? '已经很难断了。' : '这是你的 DNA 了。') + '</div></div></div>' +
-      '<div class="xp-wrap"><div class="xp-top"><span>经验值 ' + S.xp + '</span><span>Lv.' + lv.lvl + ' · ' + lv.cur + '/' + lv.need + '</span></div>' +
-      '<div class="xpbar"><i style="width:' + lv.pct + '%"></i></div></div></div>';
-
-    out += '<div class="sec"><h2>今日习惯</h2><span class="link" data-act="habit-new">＋ 添加</span></div>';
-    out += hs.length
-      ? hs.map(function (h) { return habitRow(h, d); }).join('')
-      : '<div class="card"><div class="empty">还没有习惯。<br>点右上角「＋ 添加」，或去「我的 → 习惯管理」。</div></div>';
-
-    if (wk.length) {
-      out += '<div class="sec"><h2>本周目标</h2><span class="link">每周几次</span></div>';
-      out += wk.map(function (h) { return weeklyRow(h); }).join('');
-    }
-
-    out += '<div class="sec"><h2>今日待办</h2><span class="link">' + (d.todos.filter(function (t) { return t.done; }).length) + '/' + d.todos.length + '</span></div>';
-    out += '<div class="card"><div class="todo-add"><input id="todo-input" maxlength="60" placeholder="加一件今天要做的事" enterkeyhint="done">' +
-      '<button data-act="todo-add" aria-label="添加">＋</button></div>' +
-      (d.todos.length ? d.todos.map(function (t) {
-        return '<div class="todo ' + (t.done ? 'done' : '') + '">' +
-          '<div class="tick" data-act="todo-toggle" data-id="' + t.id + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></div>' +
-          '<div class="txt" data-act="todo-toggle" data-id="' + t.id + '">' + esc(t.text) + '</div>' +
-          '<button class="del" data-act="todo-del" data-id="' + t.id + '">×</button></div>';
-      }).join('') : '<div class="empty" style="padding:16px 4px">今天还没有待办</div>') + '</div>';
-
-    out += '<div class="sec"><h2>心情 &amp; 日记</h2><span class="link">' + (d.note.trim() ? '已记录' : '自动保存') + '</span></div>';
-    out += '<div class="card"><div class="moods">' + MOODS.map(function (m, i) {
-      return '<button class="mood ' + (d.mood === i + 1 ? 'on' : '') + '" data-act="mood" data-v="' + (i + 1) + '">' + m + '</button>';
-    }).join('') + '</div>' +
-      '<textarea class="note" data-note maxlength="1000" placeholder="一句话记录今天…（自动保存）">' + esc(d.note) + '</textarea></div>';
-
-    out += '<div style="height:8px"></div>';
-    return out;
-  }
-
-  /* ---------------- 渲染：日历 ---------------- */
-  function renderCalendar() {
-    var now = new Date();
-    var base = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
-    var yy = base.getFullYear(), mm = base.getMonth();
-    var first = (new Date(yy, mm, 1).getDay() + 6) % 7;
-    var days = new Date(yy, mm + 1, 0).getDate();
-    var today = todayKey();
-    var monthDays = 0, sum = 0, cnt = 0;
-    var cells = '';
-
-    for (var i = 0; i < first; i++) cells += '<div class="cal-cell blank"></div>';
-    for (var dd = 1; dd <= days; dd++) {
-      var key = yy + '-' + pad(mm + 1) + '-' + pad(dd);
-      var r = ratio(key), any = hasAny(key);
-      var future = key > today;
-      if (!future) { sum += r; cnt++; if (any) monthDays++; }
-      var style = any ? 'background:rgba(255,138,61,' + (0.20 + Math.pow(r, 1.35) * 0.72).toFixed(2) + ')' : '';
-      cells += '<div class="cal-cell ' + (any ? 'has' : '') + (key === today ? ' today' : '') + (future ? ' future' : '') +
-        '" style="' + style + '" data-act="cal-day" data-k="' + key + '">' + dd + '</div>';
-    }
-
-    var rate = cnt ? Math.round(sum / cnt * 100) : 0;
-    var out = '<div class="hi"><div><div class="date">回顾</div><div class="greet">打卡日历</div></div>' +
-      '<button class="lvl" data-act="tab" data-tab="today"><i>🔥</i>' + globalStreak() + ' 天</button></div>';
-
-    out += '<div class="card"><div class="cal-head"><b>' + yy + ' 年 ' + (mm + 1) + ' 月</b><div class="cal-nav">' +
-      '<button data-act="cal-prev" aria-label="上个月">‹</button>' +
-      '<button data-act="cal-next" aria-label="下个月" ' + (calOffset >= 0 ? 'disabled style="opacity:.35"' : '') + '>›</button></div></div>' +
-      '<div class="cal-grid">' + ['一','二','三','四','五','六','日'].map(function (w) { return '<div class="cal-wd">' + w + '</div>'; }).join('') + cells + '</div>' +
-      '<div class="legend"><span>少</span><i style="background:rgba(255,138,61,.25)"></i><i style="background:rgba(255,138,61,.55)"></i><i style="background:rgba(255,138,61,.95)"></i><span>多</span></div></div>';
-
-    out += '<div class="grid2" style="margin-top:12px">' +
-      '<div class="card stat"><div class="k">本月打卡</div><div class="v">' + monthDays + '<small>天</small></div></div>' +
-      '<div class="card stat"><div class="k">本月完成率</div><div class="v">' + rate + '<small>%</small></div></div></div>';
-
-    out += '<div class="sec"><h2>点任意一天查看</h2></div>';
-    out += '<div class="card"><div class="empty" style="padding:10px">过去的每天都会留在这里。<br>哪天断了，也能回去看看那天发生了什么。</div></div>';
-    return out;
-  }
-
-  /* ---------------- 渲染：数据 ---------------- */
   function heatCard() {
     var end = new Date(), start = new Date();
     start.setDate(end.getDate() - 83);
@@ -431,9 +408,9 @@
     var path = segs.map(function (seg) {
       return 'M' + seg.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L');
     }).join(' ');
-    var dots = vals.length > 0 ? series.map(function (s, i) {
+    var dots = series.map(function (s, i) {
       return s.v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.v).toFixed(1) + '" r="3" fill="#FF8A3D" stroke="#2B2118" stroke-width="1.4"/>';
-    }).join('') : '';
+    }).join('');
     var last = vals[vals.length - 1];
     var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
     return '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
@@ -443,96 +420,231 @@
       '<div class="trend-meta"><span>最新 <b>' + last + (h.unit || '') + '</b></span><span>均值 <b>' + (Math.round(avg * 10) / 10) + (h.unit || '') + '</b></span><span>最高 <b>' + Math.max.apply(null, vals) + '</b></span></div>';
   }
 
-  function renderStats() {
-    var t = totals();
-    var cur = globalStreak(), best = Math.max(bestStreak(hasAny), cur);
-    var lv = levelInfo(S.xp);
-    var r7 = Math.round(rateOfLastDays(7) * 100);
-    var r30 = Math.round(rateOfLastDays(30) * 100);
+  function coinPill() {
+    return '<button class="coinpill" data-act="tab" data-tab="rewards"><span>💰</span>' + (S.coins || 0) + '</button>';
+  }
 
-    var out = '<div class="hi"><div><div class="date">统计</div><div class="greet">我的数据</div></div>' +
-      '<button class="lvl" data-act="tab" data-tab="me"><i>⚡</i>Lv.' + lv.lvl + '</button></div>';
+  function renderToday() {
+    var k = todayKey(), d = day(k), hs = dailyHabits();
+    var done = hs.filter(function (h) { return habitDone(h, d); }).length;
+    var pct = hs.length ? Math.round(done / hs.length * 100) : 0;
+    var wkHabits = activeHabits().filter(function (h) { return h.type === 'weekly'; });
+    var st = globalStreak(), lv = levelInfo(S.xp), now = new Date();
+    var hh = now.getHours();
+    var greet = hh < 5 ? '夜深了' : hh < 11 ? '早上好' : hh < 14 ? '中午好' : hh < 18 ? '下午好' : '晚上好';
+    var out = '';
 
-    out += '<div class="grid2">' +
-      stat('当前连续', cur, '天') + stat('最长连续', best, '天') +
-      stat('总打卡', t.checks, '次') + stat('完美天数', t.perfect, '天') + '</div>';
+    out += '<div class="hi"><div><div class="date">' + (now.getMonth() + 1) + '月' + now.getDate() + '日 周' + '日一二三四五六'[now.getDay()] + '</div>' +
+      '<div class="greet">' + greet + (S.name ? '，<em>' + esc(S.name) + '</em>' : '') + '</div></div>' + coinPill() + '</div>';
 
-    out += '<div class="sec"><h2>最近 7 天完成率</h2><span class="link">' + r7 + '%</span></div>';
-    out += '<div class="card"><div class="bars">';
+    out += '<div class="hero2">' +
+      '<div class="hero2-row"><div><div class="h2k">连续打卡</div><div class="h2v">' + st + '<span>天</span></div></div>' +
+      '<div class="ring2" style="--p:' + pct + '"><div class="ring2-in"><b>' + pct + '%</b><small>今天</small></div></div></div>' +
+      '<div class="hero2-foot"><span>今天完成 ' + done + '/' + hs.length + ' 个</span><span>Lv.' + lv.lvl + ' · ' + lv.cur + '/' + lv.need + ' XP</span></div>' +
+      '<div class="xpbar2"><i style="width:' + lv.pct + '%"></i></div></div>';
+
+    var ch = todayChallenge(), chState = S.challenges[k];
+    var chDone = !!(chState && chState.done);
+    out += '<div class="challenge' + (chDone ? ' done' : '') + '">' +
+      '<div class="ch-e">' + (chDone ? '✅' : '🎲') + '</div>' +
+      '<div class="ch-b"><div class="ch-t">今日挑战' + (chDone ? ' · 已完成' : '') + '</div>' +
+      '<div class="ch-c">' + ch.cn + '</div><div class="ch-en">' + ch.en + '</div></div>' +
+      (chDone ? '<div class="ch-reward">+15</div>' : '<button class="ch-btn" data-act="challenge-done">完成</button>') +
+      '</div>';
+
+    out += '<div class="sec"><h2>今日习惯</h2><span class="link" data-act="habit-new">＋ 添加</span></div>';
+    out += hs.length
+      ? hs.map(function (h) { return habitRow(h, d); }).join('')
+      : '<div class="card"><div class="empty">还没有习惯。<br>点右上角「＋ 添加」，或去「我的 → 习惯管理」。</div></div>';
+
+    if (wkHabits.length) {
+      out += '<div class="sec"><h2>本周目标</h2><span class="link">每周几次</span></div>';
+      out += wkHabits.map(function (h) { return weeklyRow(h); }).join('');
+    }
+
+    out += '<div class="sec"><h2>今日待办</h2><span class="link">' + d.todos.filter(function (t) { return t.done; }).length + '/' + d.todos.length + '</span></div>';
+    out += '<div class="card"><div class="todo-add"><input id="todo-input" maxlength="60" placeholder="加一件今天要做的事" enterkeyhint="done">' +
+      '<button data-act="todo-add" aria-label="添加">＋</button></div>' +
+      (d.todos.length ? d.todos.map(function (t) {
+        return '<div class="todo ' + (t.done ? 'done' : '') + '">' +
+          '<div class="tick" data-act="todo-toggle" data-id="' + t.id + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></div>' +
+          '<div class="txt" data-act="todo-toggle" data-id="' + t.id + '">' + esc(t.text) + '</div>' +
+          '<button class="del" data-act="todo-del" data-id="' + t.id + '">×</button></div>';
+      }).join('') : '<div class="empty" style="padding:14px 4px">今天还没有待办</div>') + '</div>';
+
+    out += '<div class="sec"><h2>今天怎么样</h2><span class="link">自动保存</span></div>';
+    out += '<div class="card"><div class="moods">' + MOODS.map(function (m, i) {
+      return '<button class="mood ' + (d.mood === i + 1 ? 'on' : '') + '" data-act="mood" data-v="' + (i + 1) + '">' + m + '</button>';
+    }).join('') + '</div>' +
+      '<textarea class="note" data-note maxlength="1000" placeholder="一句话记下今天…（自动保存）">' + esc(d.note) + '</textarea></div>';
+
+    out += '<div style="height:8px"></div>';
+    return out;
+  }
+
+  /* ---------------- 渲染：日志 ---------------- */
+  function calendarCard() {
+    var now = new Date();
+    var base = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+    var yy = base.getFullYear(), mm = base.getMonth();
+    var first = (new Date(yy, mm, 1).getDay() + 6) % 7;
+    var days = new Date(yy, mm + 1, 0).getDate();
+    var today = todayKey();
+    var monthDays = 0, sum = 0, cnt = 0;
+    var cells = '';
+
+    for (var i = 0; i < first; i++) cells += '<div class="cal-cell blank"></div>';
+    for (var dd = 1; dd <= days; dd++) {
+      var key = yy + '-' + pad(mm + 1) + '-' + pad(dd);
+      var r = ratio(key), any = hasAny(key);
+      var future = key > today;
+      if (!future) { sum += r; cnt++; if (any) monthDays++; }
+      var style = any ? 'background:rgba(255,138,61,' + (0.20 + Math.pow(r, 1.35) * 0.72).toFixed(2) + ')' : '';
+      cells += '<div class="cal-cell ' + (any ? 'has' : '') + (key === today ? ' today' : '') + (future ? ' future' : '') +
+        '" style="' + style + '" data-act="cal-day" data-k="' + key + '">' + dd + '</div>';
+    }
+    var rate = cnt ? Math.round(sum / cnt * 100) : 0;
+
+    return '<div class="card"><div class="cal-head"><b>' + yy + ' 年 ' + (mm + 1) + ' 月</b><div class="cal-nav">' +
+      '<button data-act="cal-prev" aria-label="上个月">‹</button>' +
+      '<button data-act="cal-next" aria-label="下个月" ' + (calOffset >= 0 ? 'disabled style="opacity:.35"' : '') + '>›</button></div></div>' +
+      '<div class="cal-grid">' + ['一','二','三','四','五','六','日'].map(function (w) { return '<div class="cal-wd">' + w + '</div>'; }).join('') + cells + '</div>' +
+      '<div class="cal-stats"><span>本月打卡 <b>' + monthDays + '</b> 天</span><span>完成率 <b>' + rate + '%</b></span></div></div>';
+  }
+
+  function barsCard() {
+    var out = '<div class="card"><div class="bars">';
     var d = new Date();
     for (var i = 6; i >= 0; i--) {
       var dt = new Date(); dt.setDate(d.getDate() - i);
       var r = ratio(fmt(dt));
-      var hgt = Math.round(r * 88) + 4;
+      var hgt = Math.round(r * 88) + 6;
       out += '<div class="bar"><i style="height:' + hgt + 'px"></i><span>' + ['日','一','二','三','四','五','六'][dt.getDay()] + '</span></div>';
     }
-    out += '</div></div>';
+    return out + '</div></div>';
+  }
 
+  function renderTimeline() {
+    var keys = Object.keys(S.days).sort().reverse().slice(0, 30);
+    if (!keys.length) return '<div class="card"><div class="empty">还没有记录，今天就开始吧。</div></div>';
+    var total = dailyHabits().length;
+    return keys.map(function (k) {
+      var d = S.days[k], dt = parseKey(k);
+      var done = doneCount(k);
+      var todos = d.todos || [];
+      var note = (d.note || '').trim();
+      var q = S.quotes[k] != null ? QUOTES[S.quotes[k]] : null;
+      var isToday = k === todayKey();
+      return '<div class="tl-item"><div class="tl-dot' + (hasAny(k) ? ' on' : '') + '"></div>' +
+        '<div class="tl-body"><div class="tl-head"><b>' + (dt.getMonth() + 1) + '月' + dt.getDate() + '日</b>' +
+        '<span>' + (isToday ? '今天' : '周' + '日一二三四五六'[dt.getDay()]) + '</span>' +
+        '<em>' + done + '/' + total + '</em></div>' +
+        (todos.length ? '<div class="tl-sub">✅ 待办 ' + todos.filter(function (t) { return t.done; }).length + '/' + todos.length + '</div>' : '') +
+        (note ? '<div class="tl-note">' + esc(note) + '</div>' : '') +
+        (q ? '<div class="tl-quote">“' + esc(q.cn) + '”<span>' + esc(q.en) + '</span></div>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+
+  function renderLog() {
+    var out = '<div class="hi"><div><div class="date">回顾</div><div class="greet">成长日志</div></div>' + coinPill() + '</div>';
+    out += calendarCard();
     out += '<div class="sec"><h2>过去 12 周</h2><span class="link">越亮打得越多</span></div>';
     out += '<div class="card"><div class="heat">' + heatCard() + '</div></div>';
-
-    out += '<div class="sec"><h2>近 30 天 · 各习惯完成率</h2><span class="link">总体 ' + r30 + '%</span></div>';
-    var hs = activeHabits();
-    if (!hs.length) out += '<div class="card"><div class="empty">还没有习惯</div></div>';
-    else {
-      out += '<div class="card">';
-      hs.forEach(function (h) {
-        if (h.type === 'weekly') {
-          var sess = 0, dd2 = new Date();
-          for (var j = 0; j < 28; j++) {
-            var ddd = S.days[fmt(dd2)];
-            if (ddd && ddd.counts && ddd.counts[h.id]) sess += ddd.counts[h.id];
-            dd2.setDate(dd2.getDate() - 1);
-          }
-          var goal = (h.target || 1) * 4;
-          var pw = Math.round(clamp(sess / goal, 0, 1) * 100);
-          out += '<div class="hbar"><div class="t"><b>' + h.emoji + ' ' + esc(h.name) + ' <span style="font-size:10px;color:#61667a">每周 ' + (h.target || 1) + ' 次</span></b><span>近 4 周 ' + sess + '/' + goal + '</span></div>' +
-            '<div class="b"><i style="width:' + pw + '%"></i></div></div>';
-          return;
-        }
-        var n = 0, dd = new Date();
-        for (var i = 0; i < 30; i++) {
-          if (habitDone(h, S.days[fmt(dd)])) n++;
-          dd.setDate(dd.getDate() - 1);
-        }
-        var p = Math.round(n / 30 * 100);
-        out += '<div class="hbar"><div class="t"><b>' + h.emoji + ' ' + esc(h.name) + '</b><span>' + n + '/30 · ' + p + '%</span></div>' +
-          '<div class="b"><i style="width:' + p + '%"></i></div></div>';
-      });
-      out += '</div>';
-    }
-
-    var vh = hs.filter(function (h) { return h.type === 'value'; });
+    out += '<div class="sec"><h2>最近 7 天</h2></div>';
+    out += barsCard();
+    var vh = activeHabits().filter(function (h) { return h.type === 'value'; });
     if (vh.length) {
       out += '<div class="sec"><h2>数值趋势</h2><span class="link">最近 14 天</span></div>';
       vh.forEach(function (h) {
-        out += '<div class="card" style="margin-bottom:10px"><div class="hbar-t"><b>' + h.emoji + ' ' + esc(h.name) + '</b>' +
+        out += '<div class="card" style="margin-bottom:12px"><div class="hbar-t"><b>' + h.emoji + ' ' + esc(h.name) + '</b>' +
           '<span>' + esc(h.unit || '') + '</span></div>' + trendSVG(h) + '</div>';
       });
     }
-
-    out += '<div class="sec"><h2>徽章</h2><span class="link">' + S.badges.length + '/' + BADGES.length + '</span></div><div class="card"><div class="badges">';
-    BADGES.forEach(function (b) {
-      var on = S.badges.indexOf(b.id) >= 0;
-      out += '<div class="badge ' + (on ? 'on' : '') + '" title="' + esc(b.name) + '"><em>' + b.icon + '</em><small>' + esc(b.name) + '</small></div>';
-    });
-    out += '</div></div>';
-
-    out += '<div class="sec"><h2>等级</h2></div><div class="card"><div class="xp-top"><span>Lv.' + lv.lvl + '</span><span>' + lv.cur + ' / ' + lv.need + ' XP</span></div>' +
-      '<div class="xpbar"><i style="width:' + lv.pct + '%"></i></div>' +
-      '<div class="empty" style="padding:12px 2px 2px">每次打卡 +10 XP，完成当天全部习惯 +20 XP。</div></div>';
+    out += '<div class="sec"><h2>冒险日志</h2><span class="link">最近 30 天</span></div>';
+    out += '<div class="tl">' + renderTimeline() + '</div>';
     return out;
   }
-  function stat(k, v, u) {
-    return '<div class="card stat"><div class="k">' + k + '</div><div class="v">' + v + '<small>' + u + '</small></div></div>';
+
+  /* ---------------- 渲染：奖励 ---------------- */
+  function lotteryCard() {
+    var k = todayKey(), lot = S.lottery[k];
+    if (lot) {
+      var txt = lot.type === 'xp' ? (lot.v + ' 经验') : (lot.v + ' 金币');
+      return '<div class="card lottery done"><div class="lot-big">🎉</div><div class="lot-txt">今天抽到了 <b>' + txt + '</b></div>' +
+        '<div class="lot-sub">明天再来</div></div>';
+    }
+    return '<div class="card lottery"><div class="lot-big">🎁</div><div class="lot-sub">每天一次，可能抽到 10~100 金币或经验</div>' +
+      '<button class="btn primary block" data-act="lottery">抽一次</button></div>';
+  }
+
+  function shopRows() {
+    if (!S.shop.length) return '<div class="empty">还没有奖励，点右上角添加一个。</div>';
+    return S.shop.map(function (it) {
+      var can = (S.coins || 0) >= it.cost;
+      return '<div class="shop-row"><div class="shop-em">' + it.emoji + '</div>' +
+        '<div class="shop-b"><div class="shop-n">' + esc(it.name) + '</div><div class="shop-c">💰 ' + it.cost + '</div></div>' +
+        '<button class="shop-go ' + (can ? '' : 'no') + '" data-act="redeem" data-id="' + it.id + '">' + (can ? '兑换' : '差币') + '</button>' +
+        '<button class="shop-edit" data-act="shop-edit" data-id="' + it.id + '">✎</button></div>';
+    }).join('');
+  }
+
+  function savingsCard() {
+    var sv = S.savings;
+    var pct = Math.round(clamp(sv.total / sv.goal, 0, 1) * 100);
+    return '<div class="card savings"><div class="sv-top"><div><div class="sv-k">已存</div><div class="sv-v">¥' + sv.total + '</div></div>' +
+      '<div class="sv-goal">目标 ¥' + sv.goal + '</div></div>' +
+      '<div class="sv-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="sv-sub">每天完成全部习惯，自动存入 ¥' + sv.perDay + '</div></div>';
+  }
+
+  function milestonesRows() {
+    var st = globalStreak();
+    return MILESTONES.map(function (m) {
+      var claimed = S.milestones.indexOf(m.days) >= 0;
+      var reached = st >= m.days;
+      return '<div class="ms-row ' + (claimed ? 'claimed' : reached ? 'ready' : '') + '">' +
+        '<div class="ms-d">' + m.days + '<span>天</span></div>' +
+        '<div class="ms-b"><div class="ms-n">' + m.name + '</div><div class="ms-c">💰 ' + m.coins + '</div></div>' +
+        '<div class="ms-s">' + (claimed ? '已领取' : reached ? '可领取' : '未达成') + '</div></div>';
+    }).join('');
+  }
+
+  function badgesHTML() {
+    return BADGES.map(function (b) {
+      var on = S.badges.indexOf(b.id) >= 0;
+      return '<div class="badge ' + (on ? 'on' : '') + '" title="' + esc(b.name) + '"><em>' + b.icon + '</em><small>' + esc(b.name) + '</small></div>';
+    }).join('');
+  }
+
+  function renderRewards() {
+    var lv = levelInfo(S.xp);
+    var out = '<div class="hi"><div><div class="date">奖励</div><div class="greet">努力有回报</div></div>' +
+      '<button class="lvl" data-act="tab" data-tab="today"><i>⚡</i>Lv.' + lv.lvl + '</button></div>';
+
+    out += '<div class="coin-hero"><div class="coin-num">💰 ' + (S.coins || 0) + '</div>' +
+      '<div class="coin-txt">打卡 +5 · 挑战 +15 · 完美一天 +20</div></div>';
+
+    out += '<div class="sec"><h2>每日转盘</h2><span class="link">一天一次</span></div>' + lotteryCard();
+
+    out += '<div class="sec"><h2>奖励商店</h2><span class="link" data-act="shop-add">＋ 新奖励</span></div>' +
+      '<div class="card list" style="padding:6px 14px">' + shopRows() + '</div>';
+
+    out += '<div class="sec"><h2>存钱罐</h2><span class="link" data-act="savings-edit">设置</span></div>' + savingsCard();
+
+    out += '<div class="sec"><h2>里程碑</h2><span class="link">' + S.milestones.length + '/' + MILESTONES.length + '</span></div>' +
+      '<div class="card" style="padding:6px 14px">' + milestonesRows() + '</div>';
+
+    out += '<div class="sec"><h2>成就</h2><span class="link">' + S.badges.length + '/' + BADGES.length + '</span></div>' +
+      '<div class="card"><div class="badges">' + badgesHTML() + '</div></div>';
+    return out;
   }
 
   /* ---------------- 渲染：我的 ---------------- */
   function renderMe() {
     var lv = levelInfo(S.xp), t = totals();
     var days = Object.keys(S.days).length;
-    var out = '<div class="hi"><div><div class="date">设置</div><div class="greet">我的</div></div>' +
-      '<button class="lvl" data-act="tab" data-tab="today"><i>🏠</i>首页</button></div>';
+    var out = '<div class="hi"><div><div class="date">设置</div><div class="greet">我的</div></div>' + coinPill() + '</div>';
 
     out += '<div class="card profile"><div class="avatar">' + (S.name ? '🙂' : '🌟') + '</div>' +
       '<div style="flex:1"><div class="n">' + (S.name ? esc(S.name) : '未命名') + '</div>' +
@@ -547,7 +659,7 @@
         : h.type === 'count' ? '每天 ' + (h.target || 1) + (h.unit || '') + ' ×'
         : h.type === 'value' ? '记录' + (h.unit || '数值') : '';
       out += '<div class="row" data-act="habit-edit" data-id="' + h.id + '"><span class="em">' + h.emoji + '</span>' +
-        '<span class="g">' + esc(h.name) + (typeName ? '<div style="font-size:11px;color:#5f6478;margin-top:2px">' + typeName + '</div>' : '') +
+        '<span class="g">' + esc(h.name) + (typeName ? '<div style="font-size:11px;color:#9c8b76;margin-top:2px">' + typeName + '</div>' : '') +
         '</span><span class="hint">' + hint + ' ›</span></div>';
     });
     out += '</div>';
@@ -557,7 +669,7 @@
     out += '<div class="sec"><h2>数据</h2></div><div class="card list">' +
       '<div class="row" data-act="export"><span class="em">⬇️</span><span class="g">导出备份</span><span class="hint">JSON 文件</span></div>' +
       '<div class="row" data-act="import"><span class="em">⬆️</span><span class="g">导入备份</span><span class="hint">覆盖当前数据</span></div>' +
-      '<div class="row" data-act="reset"><span class="em">🗑️</span><span class="g" style="color:var(--danger)">清空所有数据</span><span class="hint">不可恢复</span></div></div>' +
+      '<div class="row" data-act="reset"><span class="em">🗑️</span><span class="g" style="color:#D6335A">清空所有数据</span><span class="hint">不可恢复</span></div></div>' +
       '<div class="empty" style="padding:8px 4px 0;text-align:left">' + expTxt + '。数据只在这台手机的浏览器里，换手机或清缓存前记得先导出。</div>';
 
     var muted = !!(S.settings && S.settings.muted);
@@ -570,13 +682,13 @@
       (deferredPrompt ? '<button class="btn primary block" data-act="install">📲 添加到手机桌面</button>' : '') +
       '<div class="empty" style="text-align:left;padding:' + (deferredPrompt ? '12px 2px 2px' : '0') + '">' +
       (isiOS
-        ? 'iPhone：用 Safari 打开 → 点底部「分享」→「添加到主屏幕」。<br>装成 App 后可以离线打开，数据也不会被系统清掉。'
-        : '安卓 Chrome：右上角 ⋮ →「添加到主屏幕」／「安装应用」。<br>装成 App 后可以离线打开，数据也不会被系统清掉。') +
-      '</div></div>';
+        ? 'iPhone：用 Safari 打开 → 点底部「分享」→「添加到主屏幕」。'
+        : '安卓 Chrome：右上角 ⋮ →「安装应用」／「添加到主屏幕」。') +
+      '<br>装成 App 后可以离线打开，数据也不会被系统清掉。</div></div>';
 
     out += '<div class="sec"><h2>关于</h2></div><div class="card"><div class="empty" style="text-align:left;padding:4px 2px">' +
-      '自律打卡 v1.0<br>所有数据只存在这台手机的浏览器里，不上传任何服务器。<br>' +
-      (storageOK ? '当前存储正常。' : '<span style="color:var(--danger)">存储不可用，数据可能无法保存。</span>') +
+      '自律打卡 v3.0<br>所有数据只存在这台手机的浏览器里，不上传任何服务器。<br>' +
+      (storageOK ? '当前存储正常。' : '<span style="color:#D6335A">存储不可用，数据可能无法保存。</span>') +
       '</div></div>';
     return out;
   }
@@ -584,7 +696,10 @@
   /* ---------------- 渲染调度 ---------------- */
   var view = $('#view');
   function render() {
-    var html = tab === 'today' ? renderToday() : tab === 'calendar' ? renderCalendar() : tab === 'stats' ? renderStats() : renderMe();
+    var html = tab === 'today' ? renderToday()
+      : tab === 'log' ? renderLog()
+      : tab === 'rewards' ? renderRewards()
+      : renderMe();
     view.innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.classList.toggle('is-on', b.getAttribute('data-tab') === tab);
@@ -605,17 +720,25 @@
     if (hs.length && hs.every(function (x) { return habitDone(x, d); }) && !d.perfectBonus) {
       d.perfectBonus = true;
       S.xp += 20;
+      S.coins = (S.coins || 0) + 20;
+      if (S.savings) S.savings.total = Math.round((S.savings.total + S.savings.perDay) * 100) / 100;
       sfx('goal');
-      setTimeout(function () { toast('完美的一天 · +20 XP', true); }, 300);
+      setTimeout(function () { toast('完美的一天 · +20 XP +20 币', true); }, 300);
+    }
+    if (opts && typeof opts.coins === 'number') {
+      S.coins = Math.max(0, (S.coins || 0) + opts.coins);
     }
     save();
     if (opts && opts.el) {
       var r = opts.el.getBoundingClientRect();
       burst(r.right - 26, r.top + Math.min(r.height / 2, 28));
       if (opts.xp) floatXp(r.right - 46, r.top + 2, opts.xp);
+      if (opts.coins > 0) floatXp(r.right - 96, r.top + 18, '+' + opts.coins + ' 币');
     }
     if (opts && opts.sound) sfx(opts.sound);
     if (opts && opts.msg) toast(opts.msg);
+    if (opts && opts.quote) showDailyQuote();
+    checkMilestones();
     awardBadges();
     var lv = levelInfo(S.xp);
     if (lv.lvl > prevLevel) setTimeout(function () { levelUpOverlay(lv.lvl); }, 520);
@@ -636,7 +759,10 @@
       S.xp += 10;
       vibrate(14);
     }
-    afterChange(prevLevel, was ? { sound: 'undo' } : { el: el, msg: '+10 XP', xp: '+10', sound: 'check' });
+    var firstToday = S.quotes[todayKey()] == null;
+    afterChange(prevLevel, was
+      ? { sound: 'undo', coins: -5 }
+      : { el: el, msg: '+10 XP · +5 币', xp: '+10', sound: 'check', coins: 5, quote: firstToday });
   }
 
   function incCount(id, delta, el) {
@@ -661,7 +787,9 @@
     } else if (wasDone && !nowDone) {
       S.xp = Math.max(0, S.xp - 6);
     }
-    afterChange(prevLevel, delta > 0 ? { el: el, xp: '+2', sound: 'check' } : { sound: 'undo' });
+    afterChange(prevLevel, delta > 0
+      ? { el: el, xp: '+2', sound: 'check', coins: 1 }
+      : { sound: 'undo', coins: -1 });
   }
 
   function addSession(id, delta, el) {
@@ -687,7 +815,9 @@
       delete S.weekBonus[bkey];
       S.xp = Math.max(0, S.xp - 20);
     }
-    afterChange(prevLevel, delta > 0 ? { el: el, msg: '+10 XP', xp: '+10', sound: 'check' } : { sound: 'undo' });
+    afterChange(prevLevel, delta > 0
+      ? { el: el, msg: '+10 XP · +10 币', xp: '+10', sound: 'check', coins: 10 }
+      : { sound: 'undo', coins: -10 });
   }
 
   function openValueSheet(id) {
@@ -716,7 +846,7 @@
     d.values[id] = num;
     if (first) { S.xp += 10; vibrate(14); }
     closeSheet();
-    afterChange(prevLevel, first ? { msg: '+10 XP', sound: 'check' } : { sound: 'undo' });
+    afterChange(prevLevel, first ? { msg: '+10 XP · +5 币', sound: 'check', coins: 5 } : { sound: 'undo' });
   }
 
   function awardBadges() {
@@ -855,6 +985,41 @@
     setTimeout(function () { el.remove(); }, 2400);
   }
 
+  function dayIndex(key, len) {
+    var h = 0;
+    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+    return h % len;
+  }
+  function todayChallenge() { return CHALLENGES[dayIndex('c' + todayKey(), CHALLENGES.length)]; }
+
+  function showDailyQuote() {
+    var k = todayKey();
+    if (S.quotes[k] == null) { S.quotes[k] = dayIndex(k, QUOTES.length); save(); }
+    var q = QUOTES[S.quotes[k]];
+    var old = document.querySelector('.qm');
+    if (old) old.remove();
+    var el = document.createElement('div');
+    el.className = 'qm';
+    el.innerHTML = '<div class="qm-card"><div class="qm-k">TODAY · 今日一句</div>' +
+      '<div class="qm-cn">' + esc(q.cn) + '</div><div class="qm-en">' + esc(q.en) + '</div>' +
+      '<button class="btn primary block" data-act="quote-close">收下</button></div>';
+    document.body.appendChild(el);
+    sfx('achv');
+  }
+
+  function checkMilestones() {
+    var st = globalStreak();
+    var fresh = MILESTONES.filter(function (m) { return st >= m.days && S.milestones.indexOf(m.days) < 0; });
+    if (!fresh.length) return;
+    fresh.forEach(function (m) { S.milestones.push(m.days); S.coins = (S.coins || 0) + m.coins; });
+    save();
+    fresh.forEach(function (m, i) {
+      setTimeout(function () {
+        achievementPopup({ icon: '🏅', name: m.name + ' · +' + m.coins + ' 币' });
+      }, 800 + i * 1800);
+    });
+  }
+
   /* ---------------- 弹层 ---------------- */
   var sheetRoot = $('#sheet-root');
   function closeSheet() { sheetRoot.innerHTML = ''; document.body.style.overflow = ''; }
@@ -920,6 +1085,75 @@
   function deleteHabit(id) {
     S.habits = S.habits.filter(function (x) { return x.id !== id; });
     save(); closeSheet(); render(); toast('已删除');
+  }
+
+  var shopEmoji = '🎁';
+  var SHOP_ICONS = ['🎁','🧋','📺','📚','🍰','🎮','🎬','🛍️','🍔','☕','🎧','🏖️'];
+  function openShopSheet(id) {
+    var it = id ? S.shop.filter(function (x) { return x.id === id; })[0] : null;
+    shopEmoji = it ? it.emoji : '🎁';
+    openSheet(sheetTitle(it ? '编辑奖励' : '新奖励', '给自己设一个想买、想做的事，用金币来兑换。') +
+      '<div class="field"><label>奖励名称</label><input id="s-name" maxlength="16" value="' + (it ? esc(it.name) : '') + '" placeholder="例如：一杯奶茶"></div>' +
+      '<div class="field"><label>需要多少金币</label><input id="s-cost" type="number" min="1" step="1" inputmode="numeric" value="' + (it ? it.cost : 30) + '"></div>' +
+      '<div class="field"><label>图标</label><div class="emoji-grid">' +
+      SHOP_ICONS.map(function (e) { return '<button class="emoji-cell ' + (e === shopEmoji ? 'on' : '') + '" data-act="pick-emoji" data-e="' + e + '">' + e + '</button>'; }).join('') +
+      '</div></div>' +
+      '<div class="sheet-foot">' + (it ? '<button class="btn danger" data-act="shop-del" data-id="' + it.id + '">删除</button>' : '') +
+      '<button class="btn primary" data-act="shop-save" data-id="' + (it ? it.id : '') + '">保存</button></div>');
+    setTimeout(function () { var i = $('#s-name'); if (i && !it) i.focus(); }, 220);
+  }
+  function saveShop(id) {
+    var n = $('#s-name'), c = $('#s-cost');
+    var name = (n ? n.value : '').trim();
+    var cost = Math.max(1, Math.round(parseFloat(c && c.value) || 1));
+    if (!name) { toast('先写一个奖励名字'); if (n) n.focus(); return; }
+    if (id) {
+      var it = S.shop.filter(function (x) { return x.id === id; })[0];
+      if (it) { it.name = name; it.cost = cost; it.emoji = shopEmoji; }
+    } else {
+      S.shop.push({ id: uid(), name: name, emoji: shopEmoji, cost: cost });
+    }
+    save(); closeSheet(); render(); toast('已保存');
+  }
+  function openSavingsSheet() {
+    openSheet(sheetTitle('存钱罐设置', '每完成一天的全部习惯，就自动往罐子里存一笔；攒到目标就去兑现。') +
+      '<div class="field"><label>每天存多少（元）</label><input id="sv-day" type="number" min="1" step="1" inputmode="numeric" value="' + S.savings.perDay + '"></div>' +
+      '<div class="field"><label>目标金额（元）</label><input id="sv-goal" type="number" min="10" step="10" inputmode="numeric" value="' + S.savings.goal + '"></div>' +
+      '<div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">取消</button><button class="btn primary" data-act="savings-save">保存</button></div>');
+  }
+  function saveSavings() {
+    var dEl = $('#sv-day'), gEl = $('#sv-goal');
+    S.savings.perDay = Math.max(1, Math.round(parseFloat(dEl && dEl.value) || 5));
+    S.savings.goal = Math.max(10, Math.round(parseFloat(gEl && gEl.value) || 200));
+    save(); closeSheet(); render(); toast('已保存');
+  }
+  function doLottery() {
+    var k = todayKey();
+    if (S.lottery[k]) { toast('今天抽过了，明天再来'); return; }
+    var r = Math.random(), prize;
+    if (r < 0.40) prize = { type: 'coin', v: 10 + Math.floor(Math.random() * 21) };
+    else if (r < 0.65) prize = { type: 'coin', v: 50 };
+    else if (r < 0.85) prize = { type: 'xp', v: 30 };
+    else if (r < 0.97) prize = { type: 'coin', v: 100 };
+    else prize = { type: 'xp', v: 100 };
+    S.lottery[k] = prize;
+    if (prize.type === 'coin') S.coins = (S.coins || 0) + prize.v;
+    else S.xp += prize.v;
+    save(); sfx('achv');
+    burst(innerWidth / 2, innerHeight / 2);
+    toast(prize.type === 'coin' ? ('抽到 ' + prize.v + ' 金币！') : ('抽到 ' + prize.v + ' 经验！'), true);
+    render();
+  }
+  function redeemShop(id) {
+    var it = S.shop.filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    if ((S.coins || 0) < it.cost) { sfx('undo'); toast('还差 ' + (it.cost - (S.coins || 0)) + ' 金币'); return; }
+    S.coins -= it.cost;
+    S.redeems.unshift({ id: uid(), name: it.name, emoji: it.emoji, cost: it.cost, at: Date.now() });
+    save(); sfx('goal');
+    burst(innerWidth / 2, innerHeight * 0.45);
+    toast('兑现成功：' + it.name, true);
+    render();
   }
 
   function openNameSheet() {
@@ -1108,8 +1342,32 @@
     if (act === 'habit-edit') { openHabitSheet(btn.getAttribute('data-id')); return; }
     if (act === 'habit-save') { saveHabit(btn.getAttribute('data-id')); return; }
     if (act === 'habit-del') { deleteHabit(btn.getAttribute('data-id')); return; }
+    if (act === 'challenge-done') {
+      var ck = todayKey();
+      if (S.challenges[ck] && S.challenges[ck].done) return;
+      S.challenges[ck] = { done: true, at: Date.now() };
+      S.coins = (S.coins || 0) + 15;
+      save(); sfx('goal');
+      burst(innerWidth / 2, innerHeight * 0.35);
+      toast('挑战完成 · +15 币', true);
+      render();
+      return;
+    }
+    if (act === 'lottery') { doLottery(); return; }
+    if (act === 'redeem') { redeemShop(btn.getAttribute('data-id')); return; }
+    if (act === 'shop-add') { openShopSheet(''); return; }
+    if (act === 'shop-edit') { openShopSheet(btn.getAttribute('data-id')); return; }
+    if (act === 'shop-save') { saveShop(btn.getAttribute('data-id')); return; }
+    if (act === 'shop-del') {
+      S.shop = S.shop.filter(function (x) { return x.id !== btn.getAttribute('data-id'); });
+      save(); closeSheet(); render(); toast('已删除'); return;
+    }
+    if (act === 'savings-edit') { openSavingsSheet(); return; }
+    if (act === 'savings-save') { saveSavings(); return; }
+    if (act === 'quote-close') { var qm = document.querySelector('.qm'); if (qm) qm.remove(); return; }
     if (act === 'pick-emoji') {
       sheetEmoji = btn.getAttribute('data-e');
+      shopEmoji = sheetEmoji;
       Array.prototype.forEach.call(document.querySelectorAll('.emoji-cell'), function (c) { c.classList.remove('on'); });
       btn.classList.add('on');
       return;
@@ -1237,6 +1495,9 @@
     today.note = '晚上还有两件事没做，但今天没白过。';
     st.xp = xp;
     st.badges = BADGES.map(function (b) { return b.id; }); // 预览时不再弹成就
+    st.coins = 320;
+    st.savings = { perDay: 5, goal: 200, total: 85 };
+    st.milestones = [3, 7];
     return st;
   }
 
@@ -1244,7 +1505,7 @@
     var q = new URLSearchParams(location.search);
     if (q.get('demo') && !localStorage.getItem(KEY)) S = demoState();
     var t = q.get('tab');
-    if (t === 'today' || t === 'calendar' || t === 'stats' || t === 'me') tab = t;
+    if (t === 'today' || t === 'log' || t === 'rewards' || t === 'me') tab = t;
   })();
 
   render();
