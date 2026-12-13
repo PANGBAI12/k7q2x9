@@ -755,6 +755,8 @@
     var expTxt = !lastExp ? '建议每周导出一次' : (Math.floor((Date.now() - lastExp) / DAY) === 0 ? '今天已备份' : Math.floor((Date.now() - lastExp) / DAY) + ' 天前备份');
     out += '<div class="sec"><h2>数据</h2></div><div class="card list">' +
       '<div class="row" data-act="export"><span class="em">⬇️</span><span class="g">导出备份</span><span class="hint">JSON 文件</span></div>' +
+      '<div class="row" data-act="copy-backup"><span class="em">📋</span><span class="g">复制备份</span><span class="hint">粘到微信/备忘录</span></div>' +
+      '<div class="row" data-act="restore-backup"><span class="em">📥</span><span class="g">粘贴恢复</span><span class="hint">换手机用</span></div>' +
       '<div class="row" data-act="import"><span class="em">⬆️</span><span class="g">导入备份</span><span class="hint">覆盖当前数据</span></div>' +
       '<div class="row" data-act="reset"><span class="em">🗑️</span><span class="g" style="color:#D6335A">清空所有数据</span><span class="hint">不可恢复</span></div></div>' +
       '<div class="empty" style="padding:8px 4px 0;text-align:left">' + expTxt + '。数据只在这台手机的浏览器里，换手机或清缓存前记得先导出。</div>';
@@ -1534,6 +1536,71 @@
     toast('备份已导出');
   }
 
+  /* ---------------- 复制备份 / 粘贴恢复 ---------------- */
+  function encodeState() {
+    var json = JSON.stringify(S);
+    var b64 = btoa(unescape(encodeURIComponent(json)));
+    return 'ZILV1:' + b64;
+  }
+  function decodeState(str) {
+    str = String(str || '').trim().replace(/\s+/g, '');
+    var i = str.indexOf('ZILV1:');
+    if (i >= 0) str = str.slice(i + 6);
+    return JSON.parse(decodeURIComponent(escape(atob(str))));
+  }
+  function copyText(text, cb) {
+    var done = false;
+    function ok(v) { if (!done) { done = true; cb(v); } }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      try { ok(document.execCommand('copy')); } catch (e) { ok(false); }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { ok(true); }, fallback);
+    } else fallback();
+  }
+  function copyBackup() {
+    var txt;
+    try { txt = encodeState(); } catch (e) { toast('生成备份失败'); return; }
+    copyText(txt, function (ok) {
+      if (ok) {
+        if (!S.settings) S.settings = {};
+        S.settings.lastExport = Date.now();
+        save();
+        toast('已复制！去粘到微信文件传输助手或备忘录');
+      } else {
+        openSheet(sheetTitle('手动复制备份', '长按下面的文字全选复制，粘到微信或备忘录里保存。') +
+          '<textarea class="backup-ta" readonly>' + esc(txt) + '</textarea>' +
+          '<div class="sheet-foot"><button class="btn primary block" data-act="sheet-close">知道了</button></div>');
+      }
+    });
+  }
+  function openRestoreSheet() {
+    openSheet(sheetTitle('粘贴恢复', '把之前保存的整段备份文字粘进来，点「恢复」。会覆盖当前手机上的数据。') +
+      '<textarea id="restore-ta" class="backup-ta" placeholder="粘到这里：ZILV1:..."></textarea>' +
+      '<div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">取消</button>' +
+      '<button class="btn primary" data-act="restore-do">恢复</button></div>');
+  }
+  function doRestore() {
+    var ta = $('#restore-ta');
+    if (!ta) return;
+    try {
+      var o = decodeState(ta.value);
+      if (!o || !Array.isArray(o.habits) || !o.days) throw new Error('bad');
+      S = migrate(o);
+      save(); closeSheet(); render();
+      toast('已恢复备份');
+    } catch (e) {
+      toast('这段文字不是有效的备份');
+    }
+  }
+
   /* ---------------- 安装 ---------------- */
   var deferredPrompt = null;
   addEventListener('beforeinstallprompt', function (e) {
@@ -1669,6 +1736,9 @@
     if (act === 'cal-day') { openDaySheet(btn.getAttribute('data-k')); return; }
     if (act === 'sheet-close') { if (!S.onboarded) return; closeSheet(); return; }
     if (act === 'export') { exportData(); return; }
+    if (act === 'copy-backup') { copyBackup(); return; }
+    if (act === 'restore-backup') { openRestoreSheet(); return; }
+    if (act === 'restore-do') { doRestore(); return; }
     if (act === 'import') { fileInput.click(); return; }
     if (act === 'reset') {
       if (confirm('清空所有打卡、日记和待办？此操作不可恢复。\n建议先导出备份。')) {
