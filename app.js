@@ -766,6 +766,12 @@
     if (tab === t) return;
     tab = t;
     render();
+    var v = $('#view');
+    if (v) {
+      v.classList.remove('switch');
+      void v.offsetWidth;
+      v.classList.add('switch');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -1009,6 +1015,14 @@
       [523.3, 659.3, 784, 1046.5, 1318.5].forEach(function (f, i) { tone(f, i * 0.085, 0.3, 'square', 0.06); });
     } else if (kind === 'achv') {
       [784, 987.8, 1174.7, 1568].forEach(function (f, i) { tone(f, i * 0.09, 0.28, 'triangle', 0.11); });
+    } else if (kind === 'flip') {
+      tone(600, 0, 0.06, 'square', 0.05);
+      tone(900, 0.12, 0.06, 'square', 0.05);
+      tone(1200, 0.24, 0.08, 'square', 0.05);
+    } else if (kind === 'spin') {
+      for (var i = 0; i < 14; i++) tone(1200 - i * 55, i * 0.09, 0.05, 'square', 0.035);
+    } else if (kind === 'win') {
+      [659.3, 784, 987.8, 1318.5].forEach(function (f, i) { tone(f, i * 0.07, 0.3, 'triangle', 0.13); });
     }
   }
 
@@ -1189,19 +1203,37 @@
   function doLottery() {
     var k = todayKey();
     if (S.lottery[k]) { toast('今天抽过了，明天再来'); return; }
-    var r = Math.random(), prize;
-    if (r < 0.40) prize = { type: 'coin', v: 10 + Math.floor(Math.random() * 21) };
-    else if (r < 0.65) prize = { type: 'coin', v: 50 };
-    else if (r < 0.85) prize = { type: 'xp', v: 30 };
-    else if (r < 0.97) prize = { type: 'coin', v: 100 };
-    else prize = { type: 'xp', v: 100 };
-    S.lottery[k] = prize;
-    if (prize.type === 'coin') S.coins = (S.coins || 0) + prize.v;
-    else S.xp += prize.v;
-    save(); sfx('achv');
-    burst(innerWidth / 2, innerHeight / 2);
-    toast(prize.type === 'coin' ? ('抽到 ' + prize.v + ' 金币！') : ('抽到 ' + prize.v + ' 经验！'), true);
-    render();
+    var prizes = [
+      { type: 'coin', v: 10 }, { type: 'coin', v: 20 }, { type: 'coin', v: 30 },
+      { type: 'coin', v: 50 }, { type: 'xp', v: 30 }, { type: 'coin', v: 100 }
+    ];
+    var idx = Math.floor(Math.random() * prizes.length);
+    var prize = prizes[idx];
+    var el = document.createElement('div');
+    el.className = 'wheelwrap';
+    el.innerHTML = '<div class="stage"><div class="wheel" id="wheel"></div><div class="needle">▼</div></div>' +
+      '<div class="whl-tip">转动中…</div>';
+    document.body.appendChild(el);
+    var wheel = el.querySelector('#wheel');
+    var target = 360 * 5 + (360 - (idx * 60 + 30));
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { wheel.style.transform = 'rotate(' + target + 'deg)'; });
+    });
+    sfx('spin');
+    setTimeout(function () {
+      S.lottery[k] = prize;
+      if (prize.type === 'coin') S.coins = (S.coins || 0) + prize.v;
+      else S.xp += prize.v;
+      save();
+      sfx('win');
+      burst(innerWidth / 2, innerHeight / 2);
+      el.querySelector('.whl-tip').textContent = '抽到 ' + (prize.type === 'coin' ? prize.v + ' 金币' : prize.v + ' 经验') + '！';
+      setTimeout(function () {
+        el.remove();
+        toast(prize.type === 'coin' ? ('抽到 ' + prize.v + ' 金币！') : ('抽到 ' + prize.v + ' 经验！'), true);
+        render();
+      }, 1300);
+    }, 3350);
   }
   function redeemShop(id) {
     var it = S.shop.filter(function (x) { return x.id === id; })[0];
@@ -1231,11 +1263,18 @@
       S.xp += 50;
     }
     S.draw[k] = res;
-    save(); sfx('achv');
-    burst(innerWidth / 2, innerHeight / 2);
-    toast(res.type === 'double' ? ('双倍卡：' + res.name + ' 今天双倍金币')
-      : res.type === 'coin' ? '抽到 30 金币' : '抽到 50 经验', true);
-    render();
+    save();
+    var icon = res.type === 'double' ? '⭐' : res.type === 'coin' ? '💰' : '⚡';
+    var title = res.type === 'double' ? '双倍卡' : res.type === 'coin' ? ('+' + res.v + ' 金币') : ('+' + res.v + ' 经验');
+    var sub = res.type === 'double' ? ('「' + res.name + '」今天金币翻倍') : '已到账';
+    var el = document.createElement('div');
+    el.className = 'drawfx';
+    el.innerHTML = '<div class="card3d"><div class="face back">🃏<span>抽卡中</span></div>' +
+      '<div class="face front"><div class="f-e">' + icon + '</div><b>' + title + '</b><span>' + esc(sub) + '</span></div></div>';
+    document.body.appendChild(el);
+    sfx('flip');
+    setTimeout(function () { burst(innerWidth / 2, innerHeight / 2); sfx('win'); }, 1500);
+    setTimeout(function () { el.remove(); toast(title + (res.type === 'double' ? ' · ' + res.name + ' 双倍' : ''), true); render(); }, 2700);
   }
 
   function weekInfo() {
@@ -1263,7 +1302,17 @@
       return { h: h, n: n };
     }).sort(function (a, b) { return b.n - a.n; });
     var endD = new Date(start); endD.setDate(start.getDate() + 6);
-    return { start: start, end: endD, rate: cnt ? Math.round(sum / cnt * 100) : 0, days: cnt, perfect: perfect, checks: checks, bestK: bestK, bestR: Math.max(bestR, 0), per: per };
+    var pStart = new Date(start); pStart.setDate(pStart.getDate() - 7);
+    var pSum = 0;
+    for (var p = 0; p < 7; p++) {
+      var pd = new Date(pStart); pd.setDate(pStart.getDate() + p);
+      pSum += ratio(fmt(pd));
+    }
+    return {
+      start: start, end: endD, rate: cnt ? Math.round(sum / cnt * 100) : 0, days: cnt,
+      perfect: perfect, checks: checks, bestK: bestK, bestR: Math.max(bestR, 0), per: per,
+      prevRate: Math.round(pSum / 7 * 100)
+    };
   }
 
   function weeklyCard() {
@@ -1281,6 +1330,8 @@
       '</div>' +
       '<div class="wk-line">最佳一天：' + bestTxt + '</div>' +
       (topHabit ? '<div class="wk-line">最稳习惯：' + topHabit.h.emoji + ' ' + esc(topHabit.h.name) + '（' + topHabit.n + '/7）</div>' : '') +
+      '<div class="wk-cmp">比上周 ' + (w.rate - w.prevRate >= 0 ? '+' : '') + (w.rate - w.prevRate) + '%' +
+      '<span>上周 ' + w.prevRate + '%</span></div>' +
       '<div class="wk-quote">' + tail + '</div></div>';
   }
 
