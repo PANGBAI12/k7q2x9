@@ -1,10 +1,12 @@
-/* 自律打卡 service worker — 离线可用 */
-const V = 'zilv-v10';
+/* 自律打卡 service worker — 离线可用，且优先拿新代码 */
+const V = 'zilv-v12';
 const ASSETS = [
   './',
   './index.html',
   './app.css',
   './app.js',
+  './app.css?v=11',
+  './app.js?v=11',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -25,27 +27,36 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// 代码类资源：网络优先（保证拿到新版），断网时回落到缓存
+function networkFirst(req) {
+  return fetch(req, { cache: 'no-store' })
+    .then((res) => {
+      const copy = res.clone();
+      caches.open(V).then((c) => c.put(req, copy)).catch(() => {});
+      return res;
+    })
+    .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')));
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
 
-  // 页面导航：网络优先，离线回落缓存
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req).catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
-    );
+    e.respondWith(networkFirst(req));
     return;
   }
 
-  // 静态资源：先给缓存，同时在后台更新（下次打开就是新版）
+  if (/\.(js|css|webmanifest)(\?|$)/.test(req.url)) {
+    e.respondWith(networkFirst(req));
+    return;
+  }
+
   e.respondWith(
-    caches.match(req).then((hit) => {
-      const net = fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(V).then((c) => c.put(req, copy)).catch(() => {});
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      const copy = res.clone();
+      caches.open(V).then((c) => c.put(req, copy)).catch(() => {});
+      return res;
+    }))
   );
 });
