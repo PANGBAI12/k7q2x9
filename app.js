@@ -972,7 +972,7 @@
   }
   sizeFx(); addEventListener('resize', sizeFx);
   function burst(x, y) {
-    var colors = ['#22D3EE', '#2DD4BF', '#3B82F6', '#8B5CF6', '#FBBF24', '#ffffff'];
+    var colors = ['#4FACFE', '#2F80ED', '#7CC7FF', '#34D399', '#F5A623', '#ffffff'];
     for (var i = 0; i < 26; i++) {
       var a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
       parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, l: 1, s: 2 + Math.random() * 3, c: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
