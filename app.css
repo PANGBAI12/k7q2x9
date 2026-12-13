@@ -32,6 +32,22 @@ body{
     linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 45%, #F6FBFF 100%);
   background-attachment:fixed;
 }
+
+/* 玻璃背后的彩色光斑 + 细点阵（让模糊看得出来） */
+body::before{
+  content:"";position:fixed;inset:-10%;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(340px 340px at 14% 16%, rgba(79,172,254,.62), transparent 68%),
+    radial-gradient(300px 300px at 86% 24%, rgba(56,189,248,.5), transparent 68%),
+    radial-gradient(380px 380px at 46% 78%, rgba(124,199,255,.58), transparent 70%),
+    radial-gradient(240px 240px at 18% 64%, rgba(96,165,250,.42), transparent 70%),
+    radial-gradient(260px 260px at 92% 88%, rgba(147,197,253,.5), transparent 70%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(rgba(47,128,237,.16) 1.4px, transparent 1.5px);
+  background-size:26px 26px;
+}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea{font:inherit;color:inherit}
 svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -68,12 +84,13 @@ svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* ---------- 通用 ---------- */
 .card{
   position:relative;
-  background:linear-gradient(160deg, rgba(255,255,255,.86), rgba(255,255,255,.62));
-  border:1px solid var(--line2);
+  background:linear-gradient(160deg, rgba(255,255,255,.52), rgba(255,255,255,.32));
+  border:1px solid rgba(255,255,255,.8);
   border-radius:var(--r);
   padding:16px;
-  box-shadow:0 12px 30px -22px rgba(31,111,235,.45), inset 0 1px 0 #fff;
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:0 18px 40px -26px rgba(31,111,235,.55), inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);
+  backdrop-filter:blur(20px) saturate(170%);
 }
 .sec{display:flex;align-items:center;justify-content:space-between;margin:24px 4px 12px}
 .sec h2{font-size:13px;font-weight:800;letter-spacing:.04em;margin:0;color:var(--ink)}
@@ -148,10 +165,10 @@ svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* ---------- 今日一句 ---------- */
 .quote-card{
   margin-top:14px;padding:14px 16px;border-radius:18px;
-  background:linear-gradient(150deg, rgba(255,255,255,.9), rgba(236,247,255,.75));
-  border:1px solid rgba(255,255,255,.95);
-  box-shadow:0 12px 28px -22px rgba(31,111,235,.5);
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  background:linear-gradient(150deg, rgba(255,255,255,.55), rgba(255,255,255,.3));
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 18px 36px -26px rgba(31,111,235,.55), inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
 }
 .q-k{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--blue)}
 .q-next{letter-spacing:.02em;font-size:11px;font-weight:700;color:#5FA8E8}
@@ -161,9 +178,10 @@ svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 /* ---------- 挑战 / 抽卡 ---------- */
 .challenge,.draw-card{
   display:flex;align-items:center;gap:12px;margin-top:12px;
-  background:linear-gradient(150deg, rgba(255,255,255,.88), rgba(240,249,255,.7));
-  border:1px solid rgba(255,255,255,.95);border-radius:18px;padding:12px 14px;
-  box-shadow:0 12px 28px -24px rgba(31,111,235,.6);
+  background:linear-gradient(150deg, rgba(255,255,255,.55), rgba(255,255,255,.3));
+  border:1px solid rgba(255,255,255,.85);border-radius:18px;padding:12px 14px;
+  box-shadow:0 18px 34px -26px rgba(31,111,235,.6), inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
 }
 .ch-e,.draw-e{font-size:22px;line-height:1}
 .ch-b,.draw-b{flex:1;min-width:0}
@@ -182,16 +200,16 @@ svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .habit{
   display:flex;align-items:center;gap:12px;
   padding:12px 13px;border-radius:18px;
-  background:linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,.68));
-  border:1px solid rgba(255,255,255,.95);
-  box-shadow:0 12px 26px -24px rgba(31,111,235,.6);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  background:linear-gradient(160deg, rgba(255,255,255,.58), rgba(255,255,255,.34));
+  border:1px solid rgba(255,255,255,.88);
+  box-shadow:0 16px 32px -26px rgba(31,111,235,.7), inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
   transition:transform .1s, box-shadow .2s;
 }
 .habit+.habit{margin-top:10px}
 .habit:active{transform:scale(.99)}
 .habit.done{
-  background:linear-gradient(160deg, rgba(240,250,255,.95), rgba(224,244,255,.8));
+  background:linear-gradient(160deg, rgba(234,248,255,.62), rgba(214,240,255,.42));
   border-color:rgba(79,172,254,.4);
 }
 .emoji{
