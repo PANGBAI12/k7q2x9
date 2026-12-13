@@ -1,0 +1,1169 @@
+/* 自律打卡 — 单文件应用逻辑（localStorage 本地存储） */
+(function () {
+  'use strict';
+
+  var KEY = 'zilv.v1';
+  var DAY = 86400000;
+
+  var EMOJIS = ['☀️','🏃','📖','💧','🌙','🧘','✍️','🎸','🥗','🧹','💪','📵','💤','🧠','🎯','🧊','🚶','🍵','🪥','📝','🎧','🌱','⏰','🫁'];
+  var MOODS = ['😞','😕','😐','🙂','😄'];
+  var PRESETS = [
+    { name:'早起', emoji:'☀️' },
+    { name:'健身', emoji:'💪' },
+    { name:'运动 30 分钟', emoji:'🏃' },
+    { name:'阅读 20 页', emoji:'📖' },
+    { name:'喝水 8 杯', emoji:'💧' },
+    { name:'早睡', emoji:'🌙' },
+    { name:'不摄入糖', emoji:'🍬' },
+    { name:'不刷短视频', emoji:'📵' },
+    { name:'背单词', emoji:'🔤' },
+    { name:'冥想 10 分钟', emoji:'🧘' }
+  ];
+  var BADGES = [
+    { id:'first',  icon:'🌱', name:'初次打卡', test:function (t) { return t.checks >= 1; } },
+    { id:'s3',     icon:'🔥', name:'连续 3 天', test:function (t) { return t.best >= 3; } },
+    { id:'s7',     icon:'⭐', name:'连续 7 天', test:function (t) { return t.best >= 7; } },
+    { id:'s14',    icon:'💫', name:'连续 14 天', test:function (t) { return t.best >= 14; } },
+    { id:'s30',    icon:'👑', name:'连续 30 天', test:function (t) { return t.best >= 30; } },
+    { id:'s66',    icon:'🧬', name:'养成期 66 天', test:function (t) { return t.best >= 66; } },
+    { id:'perfect',icon:'💎', name:'完美一天', test:function (t) { return t.perfect >= 1; } },
+    { id:'diary',  icon:'📔', name:'日记 ×7', test:function (t) { return t.diary >= 7; } },
+    { id:'todo',   icon:'✅', name:'待办 ×30', test:function (t) { return t.todosDone >= 30; } },
+    { id:'c50',    icon:'⚡', name:'打卡 ×50', test:function (t) { return t.checks >= 50; } },
+    { id:'c100',   icon:'🏅', name:'打卡 ×100', test:function (t) { return t.checks >= 100; } },
+    { id:'cnt100', icon:'🧮', name:'计数 ×100', test:function (t) { return t.counts >= 100; } },
+    { id:'val30',  icon:'📈', name:'记录数值 ×30 天', test:function (t) { return t.valueDays >= 30; } },
+    { id:'lv5',    icon:'🚀', name:'等级 5', test:function (t) { return t.level >= 5; } },
+    { id:'lv10',   icon:'🛰️', name:'等级 10', test:function (t) { return t.level >= 10; } }
+  ];
+
+  /* ---------------- 基础工具 ---------------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function todayKey() { return fmt(new Date()); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+    });
+  }
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+  /* ---------------- 状态 ---------------- */
+  function blankState() {
+    return { v: 1, createdAt: Date.now(), onboarded: false, name: '', habits: [], days: {}, xp: 0, badges: [], settings: {} };
+  }
+  var S = load();
+  var storageOK = true;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return blankState();
+      var o = JSON.parse(raw);
+      return migrate(o);
+    } catch (e) { return blankState(); }
+  }
+  function migrate(o) {
+    var s = Object.assign(blankState(), o || {});
+    if (!Array.isArray(s.habits)) s.habits = [];
+    if (!s.days || typeof s.days !== 'object') s.days = {};
+    if (!Array.isArray(s.badges)) s.badges = [];
+    if (typeof s.xp !== 'number' || !isFinite(s.xp)) s.xp = 0;
+    s.habits.forEach(function (h) {
+      if (!h.id) h.id = uid();
+      if (!h.type) h.type = 'check';
+      if (typeof h.target !== 'number' || !isFinite(h.target)) h.target = 1;
+      if (typeof h.unit !== 'string') h.unit = '';
+    });
+    Object.keys(s.days).forEach(function (k) {
+      var d = s.days[k];
+      if (!d || typeof d !== 'object') { delete s.days[k]; return; }
+      if (!d.checks) d.checks = {};
+      if (!d.counts) d.counts = {};
+      if (!d.values) d.values = {};
+      if (!Array.isArray(d.todos)) d.todos = [];
+    });
+    return s;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+    catch (e) {
+      storageOK = false;
+      if (!save.warned) { save.warned = true; toast('存储空间已满，本次修改可能没保存'); }
+    }
+  }
+
+  /* ---------------- 时间/习惯辅助 ---------------- */
+  function activeHabits() { return S.habits.filter(function (h) { return !h.archived; }); }
+  function day(k) {
+    k = k || todayKey();
+    var d = S.days[k];
+    if (!d) { d = S.days[k] = { checks: {}, counts: {}, values: {}, todos: [], mood: 0, note: '' }; }
+    if (!d.checks) d.checks = {};
+    if (!d.counts) d.counts = {};
+    if (!d.values) d.values = {};
+    if (!Array.isArray(d.todos)) d.todos = [];
+    if (typeof d.mood !== 'number') d.mood = 0;
+    if (typeof d.note !== 'string') d.note = '';
+    return d;
+  }
+
+  // 一个习惯当天是否算完成（三种类型统一口径）
+  function habitDone(h, d) {
+    if (!d || !h) return false;
+    if (h.type === 'count') return (d.counts[h.id] || 0) >= (h.target || 1);
+    if (h.type === 'value') return d.values[h.id] != null;
+    return !!(d.checks && d.checks[h.id]);
+  }
+  function habitProgress(h, d) {
+    if (!d) return 0;
+    if (h.type === 'count') return clamp((d.counts[h.id] || 0) / (h.target || 1), 0, 1);
+    if (h.type === 'value') return habitDone(h, d) ? 1 : 0;
+    return d.checks && d.checks[h.id] ? 1 : 0;
+  }
+
+  // —— 每周 N 次 类型 ——
+  function weekStart(d) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var wd = (x.getDay() + 6) % 7; // 0=周一
+    x.setDate(x.getDate() - wd);
+    return x;
+  }
+  function weekKey(d) { return fmt(weekStart(d || new Date())); }
+  function weekSessions(h, ref) {
+    var start = weekStart(ref || new Date()), n = 0;
+    for (var i = 0; i < 7; i++) {
+      var dt = new Date(start);
+      dt.setDate(start.getDate() + i);
+      var dd = S.days[fmt(dt)];
+      if (dd && dd.counts && dd.counts[h.id]) n += dd.counts[h.id];
+    }
+    return n;
+  }
+  function weekGoalDone(h) { return weekSessions(h) >= (h.target || 1); }
+  function weeklyStreak(h) {
+    var n = 0, d = new Date();
+    if (!weekGoalDone(h)) d.setDate(d.getDate() - 7); // 本周还没达成，从上周开始数
+    for (var i = 0; i < 260; i++) {
+      var start = weekStart(d);
+      if (weekSessions(h, start) >= (h.target || 1)) { n++; d = new Date(start); d.setDate(d.getDate() - 7); }
+      else break;
+    }
+    return n;
+  }
+  function dailyHabits() { return activeHabits().filter(function (h) { return h.type !== 'weekly'; }); }
+  function doneCount(k) {
+    var d = S.days[k || todayKey()];
+    if (!d) return 0;
+    return dailyHabits().filter(function (h) { return habitDone(h, d); }).length;
+  }
+  function ratio(k) {
+    var n = dailyHabits().length;
+    return n ? doneCount(k) / n : 0;
+  }
+  function hasAny(k) {
+    var d = S.days[k];
+    if (!d) return false;
+    var anyCheck = Object.keys(d.checks || {}).some(function (id) { return d.checks[id]; });
+    var anyCount = Object.keys(d.counts || {}).some(function (id) { return d.counts[id] > 0; });
+    var anyVal = Object.keys(d.values || {}).length > 0;
+    return anyCheck || anyCount || anyVal || (d.todos || []).some(function (t) { return t.done; });
+  }
+  function streakOf(pred) {
+    var n = 0, d = new Date();
+    if (!pred(fmt(d))) d.setDate(d.getDate() - 1);
+    while (pred(fmt(d))) {
+      n++; d.setDate(d.getDate() - 1);
+      if (n > 4000) break;
+    }
+    return n;
+  }
+  function globalStreak() { return streakOf(hasAny); }
+  function habitStreak(id) {
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return 0;
+    return streakOf(function (k) { return habitDone(h, S.days[k]); });
+  }
+  function bestStreak(pred) {
+    var keys = Object.keys(S.days).filter(pred).sort();
+    var best = 0, run = 0, prev = null;
+    for (var i = 0; i < keys.length; i++) {
+      if (prev) {
+        var diff = Math.round((parseKey(keys[i]) - parseKey(prev)) / DAY);
+        run = diff === 1 ? run + 1 : 1;
+      } else run = 1;
+      if (run > best) best = run;
+      prev = keys[i];
+    }
+    return best;
+  }
+  function weekCount(id) {
+    var n = 0, d = new Date();
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return 0;
+    var wd = (d.getDay() + 6) % 7; // 0=周一
+    d.setDate(d.getDate() - wd);
+    for (var i = 0; i < 7; i++) {
+      var k = fmt(d);
+      if (habitDone(h, S.days[k])) n++;
+      d.setDate(d.getDate() + 1);
+    }
+    return n;
+  }
+  function levelInfo(xp) {
+    var lvl = 1, need = 60, acc = 0;
+    while (xp >= acc + need && lvl < 99) { acc += need; lvl++; need = Math.round(need * 1.18); }
+    return { lvl: lvl, cur: xp - acc, need: need, pct: clamp(Math.round((xp - acc) / need * 100), 0, 100) };
+  }
+  function totals() {
+    var t = { checks: 0, todosDone: 0, perfect: 0, diary: 0, counts: 0, valueDays: 0, level: levelInfo(S.xp).lvl };
+    Object.keys(S.days).forEach(function (k) {
+      var d = S.days[k];
+      t.checks += S.habits.filter(function (h) { return h.type !== 'weekly' && habitDone(h, d); }).length;
+      t.todosDone += (d.todos || []).filter(function (x) { return x.done; }).length;
+      t.counts += Object.keys(d.counts || {}).reduce(function (a, id) { return a + (d.counts[id] || 0); }, 0);
+      if (Object.keys(d.values || {}).length) t.valueDays++;
+      if (d.perfectBonus) t.perfect++;
+      if ((d.note || '').trim()) t.diary++;
+    });
+    return t;
+  }
+  function rateOfLastDays(n) {
+    var total = 0, cnt = 0, d = new Date();
+    for (var i = 0; i < n; i++) {
+      total += ratio(fmt(d)); cnt++;
+      d.setDate(d.getDate() - 1);
+    }
+    return cnt ? total / cnt : 0;
+  }
+
+  /* ---------------- 渲染：今日 ---------------- */
+  var tab = 'today';
+  var calOffset = 0;
+
+  function habitRow(h, d) {
+    var on = habitDone(h, d);
+    var st = habitStreak(h.id);
+    var wk = weekCount(h.id);
+    var meta, right, act = 'habit-tap';
+
+    if (h.type === 'count') {
+      var cur = d.counts[h.id] || 0, tgt = h.target || 1;
+      meta = cur + '/' + tgt + (h.unit ? ' ' + h.unit : '') + ' · 本周 ' + wk + '/7';
+      right = (cur > 0 ? '<button class="count-dec" data-act="count-dec" data-id="' + h.id + '" aria-label="减一">−</button>' : '') +
+        '<button class="counter ' + (on ? 'on' : '') + '" data-act="count-inc" data-id="' + h.id + '" style="--p:' +
+        Math.round(clamp(cur / tgt, 0, 1) * 100) + '"><em>' + (on ? '✓' : cur) + '</em><small>/' + tgt + '</small></button>';
+    } else if (h.type === 'value') {
+      var v = d.values[h.id];
+      meta = (v == null ? '还没记录' : '今天 ' + v + (h.unit || '')) + ' · 本周 ' + wk + '/7';
+      right = '<button class="valbtn ' + (on ? 'on' : '') + '" data-act="value-open" data-id="' + h.id + '">' +
+        (v == null ? '记录' : esc(String(v)) + (h.unit ? '<small>' + esc(h.unit) + '</small>' : '')) + '</button>';
+    } else {
+      meta = st > 0 ? ('🔥 连续 ' + st + ' 天 · 本周 ' + wk + '/7') : ('本周 ' + wk + '/7');
+      right = '<div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></div>';
+    }
+
+    return '<div class="habit ' + (on ? 'done' : '') + '" data-act="' + act + '" data-id="' + h.id + '">' +
+      '<div class="emoji">' + h.emoji + '</div>' +
+      '<div class="hinfo"><div class="hname">' + esc(h.name) + '</div><div class="hmeta">' + meta + '</div></div>' +
+      right + '</div>';
+  }
+
+  function weeklyRow(h) {
+    var n = weekSessions(h), tgt = h.target || 1;
+    var pct = Math.round(clamp(n / tgt, 0, 1) * 100);
+    var todayN = (S.days[todayKey()] && S.days[todayKey()].counts[h.id]) || 0;
+    return '<div class="habit ' + (n >= tgt ? 'done' : '') + '">' +
+      '<div class="emoji">' + h.emoji + '</div>' +
+      '<div class="hinfo"><div class="hname">' + esc(h.name) + '</div>' +
+      '<div class="hmeta">本周 ' + n + '/' + tgt + ' 次 · ' + (n >= tgt ? '已达成 🎉' : '还差 ' + (tgt - n) + ' 次') + '</div>' +
+      '<div class="wbar"><i style="width:' + pct + '%"></i></div></div>' +
+      (todayN > 0 ? '<button class="count-dec" data-act="week-dec" data-id="' + h.id + '">−</button>' : '') +
+      '<button class="plus" data-act="week-inc" data-id="' + h.id + '">＋1</button>' +
+      '</div>';
+  }
+
+  function renderToday() {
+    var k = todayKey(), d = day(k), hs = dailyHabits();
+    var done = hs.filter(function (h) { return habitDone(h, d); }).length;
+    var pct = hs.length ? Math.round(done / hs.length * 100) : 0;
+    var wk = activeHabits().filter(function (h) { return h.type === 'weekly'; });
+    var st = globalStreak(), lv = levelInfo(S.xp), now = new Date();
+    var hh = now.getHours();
+    var greet = hh < 5 ? '夜深了' : hh < 11 ? '早上好' : hh < 14 ? '中午好' : hh < 18 ? '下午好' : '晚上好';
+    var week = '日一二三四五六'[now.getDay()];
+    var out = '';
+
+    out += '<div class="hi"><div><div class="date">' + (now.getMonth() + 1) + '月' + now.getDate() + '日 周' + week + '</div>' +
+      '<div class="greet">' + greet + (S.name ? '，<em>' + esc(S.name) + '</em>' : '') + '</div></div>' +
+      '<button class="lvl" data-act="tab" data-tab="stats"><i>⚡</i>Lv.' + lv.lvl + '</button></div>';
+
+    out += '<div class="card hero"><div class="hero-main">' +
+      '<div class="ring" style="--p:' + pct + '"><div class="ring-in"><b>' + pct + '%</b><span>今日完成</span></div></div>' +
+      '<div class="hero-side"><div class="streak"><b>' + st + '</b><span>天连续打卡</span></div>' +
+      '<div class="hero-sub">' + (hs.length ? ('今天完成了 ' + done + '/' + hs.length + ' 个习惯') : '还没有习惯，先去添加一个吧') + '</div>' +
+      '<div class="hero-sub">' + (st === 0 ? '从今天开始，第一天最难也最值。' : st < 3 ? '保持住，别断。' : st < 7 ? '状态不错，继续。' : st < 30 ? '已经很难断了。' : '这是你的 DNA 了。') + '</div></div></div>' +
+      '<div class="xp-wrap"><div class="xp-top"><span>经验值 ' + S.xp + '</span><span>Lv.' + lv.lvl + ' · ' + lv.cur + '/' + lv.need + '</span></div>' +
+      '<div class="xpbar"><i style="width:' + lv.pct + '%"></i></div></div></div>';
+
+    out += '<div class="sec"><h2>今日习惯</h2><span class="link" data-act="habit-new">＋ 添加</span></div>';
+    out += hs.length
+      ? hs.map(function (h) { return habitRow(h, d); }).join('')
+      : '<div class="card"><div class="empty">还没有习惯。<br>点右上角「＋ 添加」，或去「我的 → 习惯管理」。</div></div>';
+
+    if (wk.length) {
+      out += '<div class="sec"><h2>本周目标</h2><span class="link">每周几次</span></div>';
+      out += wk.map(function (h) { return weeklyRow(h); }).join('');
+    }
+
+    out += '<div class="sec"><h2>今日待办</h2><span class="link">' + (d.todos.filter(function (t) { return t.done; }).length) + '/' + d.todos.length + '</span></div>';
+    out += '<div class="card"><div class="todo-add"><input id="todo-input" maxlength="60" placeholder="加一件今天要做的事" enterkeyhint="done">' +
+      '<button data-act="todo-add" aria-label="添加">＋</button></div>' +
+      (d.todos.length ? d.todos.map(function (t) {
+        return '<div class="todo ' + (t.done ? 'done' : '') + '">' +
+          '<div class="tick" data-act="todo-toggle" data-id="' + t.id + '"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></div>' +
+          '<div class="txt" data-act="todo-toggle" data-id="' + t.id + '">' + esc(t.text) + '</div>' +
+          '<button class="del" data-act="todo-del" data-id="' + t.id + '">×</button></div>';
+      }).join('') : '<div class="empty" style="padding:16px 4px">今天还没有待办</div>') + '</div>';
+
+    out += '<div class="sec"><h2>心情 &amp; 日记</h2><span class="link">' + (d.note.trim() ? '已记录' : '自动保存') + '</span></div>';
+    out += '<div class="card"><div class="moods">' + MOODS.map(function (m, i) {
+      return '<button class="mood ' + (d.mood === i + 1 ? 'on' : '') + '" data-act="mood" data-v="' + (i + 1) + '">' + m + '</button>';
+    }).join('') + '</div>' +
+      '<textarea class="note" data-note maxlength="1000" placeholder="一句话记录今天…（自动保存）">' + esc(d.note) + '</textarea></div>';
+
+    out += '<div style="height:8px"></div>';
+    return out;
+  }
+
+  /* ---------------- 渲染：日历 ---------------- */
+  function renderCalendar() {
+    var now = new Date();
+    var base = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+    var yy = base.getFullYear(), mm = base.getMonth();
+    var first = (new Date(yy, mm, 1).getDay() + 6) % 7;
+    var days = new Date(yy, mm + 1, 0).getDate();
+    var today = todayKey();
+    var monthDays = 0, sum = 0, cnt = 0;
+    var cells = '';
+
+    for (var i = 0; i < first; i++) cells += '<div class="cal-cell blank"></div>';
+    for (var dd = 1; dd <= days; dd++) {
+      var key = yy + '-' + pad(mm + 1) + '-' + pad(dd);
+      var r = ratio(key), any = hasAny(key);
+      var future = key > today;
+      if (!future) { sum += r; cnt++; if (any) monthDays++; }
+      var style = any ? 'background:rgba(34,211,238,' + (0.14 + Math.pow(r, 1.35) * 0.66).toFixed(2) + ')' : '';
+      cells += '<div class="cal-cell ' + (any ? 'has' : '') + (key === today ? ' today' : '') + (future ? ' future' : '') +
+        '" style="' + style + '" data-act="cal-day" data-k="' + key + '">' + dd + '</div>';
+    }
+
+    var rate = cnt ? Math.round(sum / cnt * 100) : 0;
+    var out = '<div class="hi"><div><div class="date">回顾</div><div class="greet">打卡日历</div></div>' +
+      '<button class="lvl" data-act="tab" data-tab="today"><i>🔥</i>' + globalStreak() + ' 天</button></div>';
+
+    out += '<div class="card"><div class="cal-head"><b>' + yy + ' 年 ' + (mm + 1) + ' 月</b><div class="cal-nav">' +
+      '<button data-act="cal-prev" aria-label="上个月">‹</button>' +
+      '<button data-act="cal-next" aria-label="下个月" ' + (calOffset >= 0 ? 'disabled style="opacity:.35"' : '') + '>›</button></div></div>' +
+      '<div class="cal-grid">' + ['一','二','三','四','五','六','日'].map(function (w) { return '<div class="cal-wd">' + w + '</div>'; }).join('') + cells + '</div>' +
+      '<div class="legend"><span>少</span><i style="background:rgba(34,211,238,.18)"></i><i style="background:rgba(34,211,238,.45)"></i><i style="background:rgba(34,211,238,.8)"></i><span>多</span></div></div>';
+
+    out += '<div class="grid2" style="margin-top:12px">' +
+      '<div class="card stat"><div class="k">本月打卡</div><div class="v">' + monthDays + '<small>天</small></div></div>' +
+      '<div class="card stat"><div class="k">本月完成率</div><div class="v">' + rate + '<small>%</small></div></div></div>';
+
+    out += '<div class="sec"><h2>点任意一天查看</h2></div>';
+    out += '<div class="card"><div class="empty" style="padding:10px">过去的每天都会留在这里。<br>哪天断了，也能回去看看那天发生了什么。</div></div>';
+    return out;
+  }
+
+  /* ---------------- 渲染：数据 ---------------- */
+  function heatCard() {
+    var end = new Date(), start = new Date();
+    start.setDate(end.getDate() - 83);
+    var wd = (start.getDay() + 6) % 7;
+    start.setDate(start.getDate() - wd);
+    var today = todayKey();
+    var cursor = new Date(start);
+    var cols = '';
+    for (var w = 0; w < 13; w++) {
+      cols += '<div class="heat-col">';
+      for (var dd = 0; dd < 7; dd++) {
+        var k = fmt(cursor);
+        var future = k > today;
+        var r = ratio(k), any = hasAny(k);
+        var bg = future ? 'background:rgba(255,255,255,.02)'
+          : any ? 'background:rgba(34,211,238,' + (0.16 + Math.pow(r, 1.3) * 0.72).toFixed(2) + ')'
+          : '';
+        cols += '<i style="' + bg + '" title="' + k + '"></i>';
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      cols += '</div>';
+    }
+    return cols;
+  }
+
+  function trendSVG(h) {
+    var series = [], d = new Date();
+    for (var i = 13; i >= 0; i--) {
+      var dt = new Date();
+      dt.setDate(d.getDate() - i);
+      var k = fmt(dt);
+      var day = S.days[k];
+      series.push({ k: k, v: day && day.values ? day.values[h.id] : null });
+    }
+    var vals = series.filter(function (s) { return s.v != null; }).map(function (s) { return s.v; });
+    if (vals.length < 2) return '<div class="empty" style="padding:14px 0 6px">记录两天以上就能看到趋势</div>';
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+    if (max === min) { max = min + 1; min = min - 1; }
+    var W = 300, H = 92, pad = 8;
+    var x = function (i) { return pad + i * (W - pad * 2) / (series.length - 1); };
+    var y = function (v) { return H - pad - (v - min) / (max - min) * (H - pad * 2); };
+    var segs = [], cur = [];
+    series.forEach(function (s, i) {
+      if (s.v == null) { if (cur.length) { segs.push(cur); cur = []; } }
+      else cur.push([x(i), y(s.v)]);
+    });
+    if (cur.length) segs.push(cur);
+    var path = segs.map(function (seg) {
+      return 'M' + seg.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L');
+    }).join(' ');
+    var dots = vals.length > 0 ? series.map(function (s, i) {
+      return s.v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.v).toFixed(1) + '" r="2.6" fill="#22d3ee"/>';
+    }).join('') : '';
+    var last = vals[vals.length - 1];
+    var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+    return '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+      '<path d="' + path + '" fill="none" stroke="url(#tg)" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>' +
+      dots + '</svg>' +
+      '<div class="trend-meta"><span>最新 <b>' + last + (h.unit || '') + '</b></span><span>均值 <b>' + (Math.round(avg * 10) / 10) + (h.unit || '') + '</b></span><span>最高 <b>' + Math.max.apply(null, vals) + '</b></span></div>';
+  }
+
+  function renderStats() {
+    var t = totals();
+    var cur = globalStreak(), best = Math.max(bestStreak(hasAny), cur);
+    var lv = levelInfo(S.xp);
+    var r7 = Math.round(rateOfLastDays(7) * 100);
+    var r30 = Math.round(rateOfLastDays(30) * 100);
+
+    var out = '<div class="hi"><div><div class="date">统计</div><div class="greet">我的数据</div></div>' +
+      '<button class="lvl" data-act="tab" data-tab="me"><i>⚡</i>Lv.' + lv.lvl + '</button></div>';
+
+    out += '<div class="grid2">' +
+      stat('当前连续', cur, '天') + stat('最长连续', best, '天') +
+      stat('总打卡', t.checks, '次') + stat('完美天数', t.perfect, '天') + '</div>';
+
+    out += '<div class="sec"><h2>最近 7 天完成率</h2><span class="link">' + r7 + '%</span></div>';
+    out += '<div class="card"><div class="bars">';
+    var d = new Date();
+    for (var i = 6; i >= 0; i--) {
+      var dt = new Date(); dt.setDate(d.getDate() - i);
+      var r = ratio(fmt(dt));
+      var hgt = Math.round(r * 88) + 4;
+      out += '<div class="bar"><i style="height:' + hgt + 'px"></i><span>' + ['日','一','二','三','四','五','六'][dt.getDay()] + '</span></div>';
+    }
+    out += '</div></div>';
+
+    out += '<div class="sec"><h2>过去 12 周</h2><span class="link">越亮打得越多</span></div>';
+    out += '<div class="card"><div class="heat">' + heatCard() + '</div></div>';
+
+    out += '<div class="sec"><h2>近 30 天 · 各习惯完成率</h2><span class="link">总体 ' + r30 + '%</span></div>';
+    var hs = activeHabits();
+    if (!hs.length) out += '<div class="card"><div class="empty">还没有习惯</div></div>';
+    else {
+      out += '<div class="card">';
+      hs.forEach(function (h) {
+        if (h.type === 'weekly') {
+          var sess = 0, dd2 = new Date();
+          for (var j = 0; j < 28; j++) {
+            var ddd = S.days[fmt(dd2)];
+            if (ddd && ddd.counts && ddd.counts[h.id]) sess += ddd.counts[h.id];
+            dd2.setDate(dd2.getDate() - 1);
+          }
+          var goal = (h.target || 1) * 4;
+          var pw = Math.round(clamp(sess / goal, 0, 1) * 100);
+          out += '<div class="hbar"><div class="t"><b>' + h.emoji + ' ' + esc(h.name) + ' <span style="font-size:10px;color:#61667a">每周 ' + (h.target || 1) + ' 次</span></b><span>近 4 周 ' + sess + '/' + goal + '</span></div>' +
+            '<div class="b"><i style="width:' + pw + '%"></i></div></div>';
+          return;
+        }
+        var n = 0, dd = new Date();
+        for (var i = 0; i < 30; i++) {
+          if (habitDone(h, S.days[fmt(dd)])) n++;
+          dd.setDate(dd.getDate() - 1);
+        }
+        var p = Math.round(n / 30 * 100);
+        out += '<div class="hbar"><div class="t"><b>' + h.emoji + ' ' + esc(h.name) + '</b><span>' + n + '/30 · ' + p + '%</span></div>' +
+          '<div class="b"><i style="width:' + p + '%"></i></div></div>';
+      });
+      out += '</div>';
+    }
+
+    var vh = hs.filter(function (h) { return h.type === 'value'; });
+    if (vh.length) {
+      out += '<div class="sec"><h2>数值趋势</h2><span class="link">最近 14 天</span></div>';
+      vh.forEach(function (h) {
+        out += '<div class="card" style="margin-bottom:10px"><div class="hbar-t"><b>' + h.emoji + ' ' + esc(h.name) + '</b>' +
+          '<span>' + esc(h.unit || '') + '</span></div>' + trendSVG(h) + '</div>';
+      });
+    }
+
+    out += '<div class="sec"><h2>徽章</h2><span class="link">' + S.badges.length + '/' + BADGES.length + '</span></div><div class="card"><div class="badges">';
+    BADGES.forEach(function (b) {
+      var on = S.badges.indexOf(b.id) >= 0;
+      out += '<div class="badge ' + (on ? 'on' : '') + '" title="' + esc(b.name) + '"><em>' + b.icon + '</em><small>' + esc(b.name) + '</small></div>';
+    });
+    out += '</div></div>';
+
+    out += '<div class="sec"><h2>等级</h2></div><div class="card"><div class="xp-top"><span>Lv.' + lv.lvl + '</span><span>' + lv.cur + ' / ' + lv.need + ' XP</span></div>' +
+      '<div class="xpbar"><i style="width:' + lv.pct + '%"></i></div>' +
+      '<div class="empty" style="padding:12px 2px 2px">每次打卡 +10 XP，完成当天全部习惯 +20 XP。</div></div>';
+    return out;
+  }
+  function stat(k, v, u) {
+    return '<div class="card stat"><div class="k">' + k + '</div><div class="v">' + v + '<small>' + u + '</small></div></div>';
+  }
+
+  /* ---------------- 渲染：我的 ---------------- */
+  function renderMe() {
+    var lv = levelInfo(S.xp), t = totals();
+    var days = Object.keys(S.days).length;
+    var out = '<div class="hi"><div><div class="date">设置</div><div class="greet">我的</div></div>' +
+      '<button class="lvl" data-act="tab" data-tab="today"><i>🏠</i>首页</button></div>';
+
+    out += '<div class="card profile"><div class="avatar">' + (S.name ? '🙂' : '🌟') + '</div>' +
+      '<div style="flex:1"><div class="n">' + (S.name ? esc(S.name) : '未命名') + '</div>' +
+      '<div class="s">Lv.' + lv.lvl + ' · ' + S.xp + ' XP · 记录 ' + days + ' 天</div></div>' +
+      '<button class="btn ghost" style="height:38px;padding:0 12px;font-size:13px" data-act="edit-name">改名</button></div>';
+
+    out += '<div class="sec"><h2>习惯管理</h2><span class="link" data-act="habit-new">＋ 新建</span></div><div class="card list">';
+    if (!activeHabits().length) out += '<div class="empty">还没有习惯</div>';
+    activeHabits().forEach(function (h) {
+      var hint = h.type === 'weekly' ? ('🔥 ' + weeklyStreak(h) + ' 周') : ('🔥 ' + habitStreak(h.id) + ' 天');
+      var typeName = h.type === 'weekly' ? '每周 ' + (h.target || 1) + ' 次'
+        : h.type === 'count' ? '每天 ' + (h.target || 1) + (h.unit || '') + ' ×'
+        : h.type === 'value' ? '记录' + (h.unit || '数值') : '';
+      out += '<div class="row" data-act="habit-edit" data-id="' + h.id + '"><span class="em">' + h.emoji + '</span>' +
+        '<span class="g">' + esc(h.name) + (typeName ? '<div style="font-size:11px;color:#5f6478;margin-top:2px">' + typeName + '</div>' : '') +
+        '</span><span class="hint">' + hint + ' ›</span></div>';
+    });
+    out += '</div>';
+
+    var lastExp = S.settings && S.settings.lastExport;
+    var expTxt = !lastExp ? '建议每周导出一次' : (Math.floor((Date.now() - lastExp) / DAY) === 0 ? '今天已备份' : Math.floor((Date.now() - lastExp) / DAY) + ' 天前备份');
+    out += '<div class="sec"><h2>数据</h2></div><div class="card list">' +
+      '<div class="row" data-act="export"><span class="em">⬇️</span><span class="g">导出备份</span><span class="hint">JSON 文件</span></div>' +
+      '<div class="row" data-act="import"><span class="em">⬆️</span><span class="g">导入备份</span><span class="hint">覆盖当前数据</span></div>' +
+      '<div class="row" data-act="reset"><span class="em">🗑️</span><span class="g" style="color:var(--danger)">清空所有数据</span><span class="hint">不可恢复</span></div></div>' +
+      '<div class="empty" style="padding:8px 4px 0;text-align:left">' + expTxt + '。数据只在这台手机的浏览器里，换手机或清缓存前记得先导出。</div>';
+
+    var isiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    out += '<div class="sec"><h2>装到桌面</h2></div><div class="card">' +
+      (deferredPrompt ? '<button class="btn primary block" data-act="install">📲 添加到手机桌面</button>' : '') +
+      '<div class="empty" style="text-align:left;padding:' + (deferredPrompt ? '12px 2px 2px' : '0') + '">' +
+      (isiOS
+        ? 'iPhone：用 Safari 打开 → 点底部「分享」→「添加到主屏幕」。<br>装成 App 后可以离线打开，数据也不会被系统清掉。'
+        : '安卓 Chrome：右上角 ⋮ →「添加到主屏幕」／「安装应用」。<br>装成 App 后可以离线打开，数据也不会被系统清掉。') +
+      '</div></div>';
+
+    out += '<div class="sec"><h2>关于</h2></div><div class="card"><div class="empty" style="text-align:left;padding:4px 2px">' +
+      '自律打卡 v1.0<br>所有数据只存在这台手机的浏览器里，不上传任何服务器。<br>' +
+      (storageOK ? '当前存储正常。' : '<span style="color:var(--danger)">存储不可用，数据可能无法保存。</span>') +
+      '</div></div>';
+    return out;
+  }
+
+  /* ---------------- 渲染调度 ---------------- */
+  var view = $('#view');
+  function render() {
+    var html = tab === 'today' ? renderToday() : tab === 'calendar' ? renderCalendar() : tab === 'stats' ? renderStats() : renderMe();
+    view.innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-tab') === tab);
+    });
+  }
+  function switchTab(t) {
+    if (tab === t) return;
+    tab = t;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---------------- 交互：打卡 ---------------- */
+  function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+
+  function afterChange(prevLevel, opts) {
+    var d = day(todayKey()), hs = dailyHabits();
+    if (hs.length && hs.every(function (x) { return habitDone(x, d); }) && !d.perfectBonus) {
+      d.perfectBonus = true;
+      S.xp += 20;
+      setTimeout(function () { toast('完美的一天 · +20 XP', true); }, 300);
+    }
+    save();
+    if (opts && opts.el) {
+      var r = opts.el.getBoundingClientRect();
+      burst(r.right - 26, r.top + Math.min(r.height / 2, 28));
+    }
+    if (opts && opts.msg) toast(opts.msg);
+    awardBadges();
+    var lv = levelInfo(S.xp);
+    if (lv.lvl > prevLevel) setTimeout(function () { toast('升级！Lv.' + lv.lvl, true); }, 560);
+    render();
+  }
+
+  function toggleCheck(id, el) {
+    var k = todayKey(), d = day(k);
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    var prevLevel = levelInfo(S.xp).lvl;
+    var was = !!d.checks[id];
+    if (was) {
+      delete d.checks[id];
+      S.xp = Math.max(0, S.xp - 10);
+    } else {
+      d.checks[id] = true;
+      S.xp += 10;
+      vibrate(14);
+    }
+    afterChange(prevLevel, was ? null : { el: el, msg: '+10 XP' });
+  }
+
+  function incCount(id, delta, el) {
+    var d = day(todayKey());
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    var prevLevel = levelInfo(S.xp).lvl;
+    var cur = d.counts[id] || 0;
+    var nxt = Math.max(0, cur + delta);
+    if (nxt === cur) return;
+    var tgt = h.target || 1;
+    var wasDone = cur >= tgt;
+    d.counts[id] = nxt;
+    if (delta > 0) { S.xp += 2; vibrate(10); }
+    else { S.xp = Math.max(0, S.xp - 2); }
+    var nowDone = nxt >= tgt;
+    if (!wasDone && nowDone) {
+      if (!d.countBonus) d.countBonus = {};
+      d.countBonus[id] = 1;
+      S.xp += 6;
+      setTimeout(function () { toast('目标达成 +6 XP', true); }, 260);
+    } else if (wasDone && !nowDone) {
+      S.xp = Math.max(0, S.xp - 6);
+    }
+    afterChange(prevLevel, delta > 0 ? { el: el } : null);
+  }
+
+  function addSession(id, delta, el) {
+    var d = day(todayKey());
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    var prevLevel = levelInfo(S.xp).lvl;
+    var cur = d.counts[id] || 0;
+    var nxt = Math.max(0, cur + delta);
+    if (nxt === cur) return;
+    var before = weekSessions(h);
+    d.counts[id] = nxt;
+    if (delta > 0) { S.xp += 10; vibrate(14); }
+    else { S.xp = Math.max(0, S.xp - 10); }
+    var after = weekSessions(h), tgt = h.target || 1, wk = weekKey();
+    if (!S.weekBonus) S.weekBonus = {};
+    var bkey = wk + ':' + id;
+    if (before < tgt && after >= tgt && !S.weekBonus[bkey]) {
+      S.weekBonus[bkey] = 1; S.xp += 20;
+      setTimeout(function () { toast('本周目标达成 +20 XP', true); }, 280);
+    } else if (before >= tgt && after < tgt && S.weekBonus[bkey]) {
+      delete S.weekBonus[bkey];
+      S.xp = Math.max(0, S.xp - 20);
+    }
+    afterChange(prevLevel, delta > 0 ? { el: el, msg: '+10 XP' } : null);
+  }
+
+  function openValueSheet(id) {
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    var d = day(todayKey());
+    var v = d.values[id];
+    openSheet(sheetTitle(h.emoji + ' ' + esc(h.name), '记一笔今天的' + (h.unit || '数值') + '，之后可以随时改。') +
+      '<div class="field"><label>数值' + (h.unit ? '（' + esc(h.unit) + '）' : '') + '</label>' +
+      '<input id="v-input" type="number" step="any" inputmode="decimal" value="' + (v == null ? '' : v) + '" placeholder="例如 62.5"></div>' +
+      '<div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">取消</button>' +
+      '<button class="btn primary" data-act="value-save" data-id="' + id + '">保存</button></div>');
+    setTimeout(function () { var i = $('#v-input'); if (i) i.focus(); }, 240);
+  }
+
+  function saveValue(id) {
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    var el = $('#v-input');
+    if (!h || !el) return;
+    var raw = String(el.value).trim();
+    var num = parseFloat(raw);
+    if (!isFinite(num)) { toast('请填一个数字'); el.focus(); return; }
+    var d = day(todayKey());
+    var first = d.values[id] == null;
+    var prevLevel = levelInfo(S.xp).lvl;
+    d.values[id] = num;
+    if (first) { S.xp += 10; vibrate(14); }
+    closeSheet();
+    afterChange(prevLevel, first ? { msg: '+10 XP' } : null);
+  }
+
+  function awardBadges() {
+    var t = totals();
+    var earned = BADGES.filter(function (b) { try { return b.test(t); } catch (e) { return false; } }).map(function (b) { return b.id; });
+    var fresh = earned.filter(function (id) { return S.badges.indexOf(id) < 0; });
+    if (fresh.length) {
+      S.badges = S.badges.concat(fresh);
+      save();
+      fresh.forEach(function (id, i) {
+        var b = BADGES.filter(function (x) { return x.id === id; })[0];
+        setTimeout(function () { toast('🏆 解锁徽章：' + b.name, true); }, 700 + i * 900);
+      });
+    }
+  }
+
+  /* ---------------- 粒子 ---------------- */
+  var cv = $('#fx'), ctx = cv.getContext('2d');
+  var parts = [], raf = null;
+  function sizeFx() {
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  sizeFx(); addEventListener('resize', sizeFx);
+  function burst(x, y) {
+    var colors = ['#8b5cf6', '#22d3ee', '#ffd166', '#34d399', '#ffffff'];
+    for (var i = 0; i < 26; i++) {
+      var a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
+      parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, l: 1, s: 2 + Math.random() * 3, c: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
+    }
+    if (!raf) loop();
+  }
+  function loop() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      p.vy += 0.14; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.l -= 0.014; p.rot += p.vr;
+      if (p.l > 0) {
+        ctx.save(); ctx.globalAlpha = Math.max(p.l, 0); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 1.7); ctx.restore();
+      }
+    }
+    parts = parts.filter(function (p) { return p.l > 0; });
+    if (parts.length) raf = requestAnimationFrame(loop);
+    else { raf = null; ctx.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+
+  /* ---------------- Toast ---------------- */
+  function toast(msg, gold) {
+    var root = $('#toast-root');
+    if (!root) return;
+    var el = document.createElement('div');
+    el.className = 'toast' + (gold ? ' gold' : '');
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(function () { el.remove(); }, 2500);
+  }
+
+  /* ---------------- 弹层 ---------------- */
+  var sheetRoot = $('#sheet-root');
+  function closeSheet() { sheetRoot.innerHTML = ''; document.body.style.overflow = ''; }
+  function openSheet(html) {
+    sheetRoot.innerHTML = '<div class="mask" data-act="sheet-close"></div><div class="sheet">' + html + '</div>';
+    document.body.style.overflow = 'hidden';
+  }
+  function sheetTitle(t, d) {
+    return '<div class="handle"></div><h3>' + t + '</h3>' + (d ? '<p class="desc">' + d + '</p>' : '');
+  }
+
+  var sheetEmoji = '🎯';
+  var sheetType = 'check';
+  function typeSeg() {
+    var opts = [['check', '✔ 每天一次'], ['count', '＋ 每天计数'], ['weekly', '🗓 每周 N 次'], ['value', '# 记数字']];
+    return '<div class="seg">' + opts.map(function (o) {
+      return '<button class="seg-item ' + (sheetType === o[0] ? 'on' : '') + '" data-act="h-type" data-t="' + o[0] + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function syncTypeFields() {
+    var ft = $('#f-target'), fu = $('#f-unit');
+    var isCountish = sheetType === 'count' || sheetType === 'weekly';
+    if (ft) ft.hidden = !isCountish;
+    if (fu) fu.hidden = sheetType === 'check' || sheetType === 'weekly';
+    var lbl = $('#f-target-label');
+    if (lbl) lbl.textContent = sheetType === 'weekly' ? '每周目标次数' : '每天目标次数';
+  }
+  function openHabitSheet(id) {
+    var h = id ? S.habits.filter(function (x) { return x.id === id; })[0] : null;
+    sheetEmoji = h ? h.emoji : '🎯';
+    sheetType = h ? (h.type || 'check') : 'check';
+    var html = sheetTitle(h ? '编辑习惯' : '新习惯', '名字取得具体一点：运动 30 分钟，比「多运动」更容易做到。') +
+      '<div class="field"><label>打卡方式</label>' + typeSeg() + '</div>' +
+      '<div class="field"><label>习惯名称</label><input id="h-name" maxlength="18" value="' + (h ? esc(h.name) : '') + '" placeholder="例如：阅读 20 页"></div>' +
+      '<div class="field" id="f-target" ' + ((sheetType === 'count' || sheetType === 'weekly') ? '' : 'hidden') + '><label id="f-target-label">' + (sheetType === 'weekly' ? '每周目标次数' : '每天目标次数') + '</label>' +
+      '<input id="h-target" type="number" min="1" step="1" inputmode="numeric" value="' + (h && h.target ? h.target : 1) + '"></div>' +
+      '<div class="field" id="f-unit" ' + ((sheetType === 'check' || sheetType === 'weekly') ? 'hidden' : '') + '><label>单位（可不填）</label>' +
+      '<input id="h-unit" maxlength="6" value="' + (h && h.unit ? esc(h.unit) : '') + '" placeholder="例如 杯 / kg / 小时"></div>' +
+      '<div class="field"><label>选个图标</label><div class="emoji-grid">' +
+      EMOJIS.map(function (e) { return '<button class="emoji-cell ' + (e === sheetEmoji ? 'on' : '') + '" data-act="pick-emoji" data-e="' + e + '">' + e + '</button>'; }).join('') +
+      '</div></div>' +
+      '<div class="sheet-foot">' +
+      (h ? '<button class="btn danger" data-act="habit-del" data-id="' + h.id + '">删除</button>' : '') +
+      '<button class="btn primary" data-act="habit-save" data-id="' + (h ? h.id : '') + '">保存</button></div>';
+    openSheet(html);
+    setTimeout(function () { var i = $('#h-name'); if (i && !h) i.focus(); }, 220);
+  }
+  function saveHabit(id) {
+    var nameEl = $('#h-name');
+    var name = (nameEl ? nameEl.value : '').trim();
+    if (!name) { toast('先写个习惯名字'); if (nameEl) nameEl.focus(); return; }
+    var tgtEl = $('#h-target'), unitEl = $('#h-unit');
+    var target = (sheetType === 'count' || sheetType === 'weekly') ? Math.max(1, Math.round(parseFloat(tgtEl && tgtEl.value) || 1)) : 1;
+    var unit = (unitEl && unitEl.value || '').trim().slice(0, 6);
+    if (id) {
+      var h = S.habits.filter(function (x) { return x.id === id; })[0];
+      if (h) { h.name = name; h.emoji = sheetEmoji; h.type = sheetType; h.target = target; h.unit = unit; }
+    } else {
+      S.habits.push({ id: uid(), name: name, emoji: sheetEmoji, type: sheetType, target: target, unit: unit, createdAt: Date.now(), archived: false });
+    }
+    save(); closeSheet(); render(); toast(id ? '已保存' : '已添加');
+  }
+  function deleteHabit(id) {
+    S.habits = S.habits.filter(function (x) { return x.id !== id; });
+    save(); closeSheet(); render(); toast('已删除');
+  }
+
+  function openNameSheet() {
+    openSheet(sheetTitle('怎么称呼你', '只用来在首页打招呼，可以随便写。') +
+      '<div class="field"><label>名字</label><input id="name-input" maxlength="12" value="' + esc(S.name) + '" placeholder="例如：小王"></div>' +
+      '<div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">取消</button><button class="btn primary" data-act="name-save">保存</button></div>');
+    setTimeout(function () { var i = $('#name-input'); if (i) i.focus(); }, 220);
+  }
+
+  function openDaySheet(k) {
+    var d = S.days[k];
+    var dt = parseKey(k);
+    var title = (dt.getMonth() + 1) + '月' + dt.getDate() + '日 · 周' + '日一二三四五六'[dt.getDay()];
+    var hs = activeHabits();
+    var html = sheetTitle(title, null);
+    if (!d || !hasAny(k)) {
+      html += '<div class="empty" style="padding:16px 0 22px">这天没有记录。</div>';
+    } else {
+      html += '<div style="margin-bottom:14px">' + hs.map(function (h) {
+        var on = habitDone(h, d) || (h.type === 'weekly' && (d.counts[h.id] || 0) > 0);
+        var detail = on ? '✓ 完成' : '未完成';
+        if (h.type === 'count') detail = (d.counts[h.id] || 0) + '/' + (h.target || 1) + (on ? ' ✓' : '');
+        else if (h.type === 'weekly') detail = (d.counts[h.id] || 0) + ' 次';
+        else if (h.type === 'value') detail = d.values[h.id] != null ? d.values[h.id] + (h.unit || '') : '未记录';
+        return '<div class="row"><span class="em">' + h.emoji + '</span><span class="g" style="' + (on ? '' : 'color:#5f6478') + '">' + esc(h.name) + '</span><span class="hint">' + detail + '</span></div>';
+      }).join('') + '</div>';
+      var td = (d.todos || []);
+      if (td.length) {
+        html += '<div class="sec" style="margin:6px 0 8px"><h2>待办</h2></div><div class="card">' + td.map(function (t) {
+          return '<div class="todo ' + (t.done ? 'done' : '') + '"><div class="tick' + (t.done ? '' : '') + '">' + (t.done ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>' : '') + '</div><div class="txt">' + esc(t.text) + '</div></div>';
+        }).join('') + '</div>';
+      }
+      if (d.mood) html += '<div class="sec" style="margin:16px 0 8px"><h2>心情</h2></div><div class="card" style="font-size:26px">' + MOODS[d.mood - 1] + '</div>';
+      if ((d.note || '').trim()) html += '<div class="sec" style="margin:16px 0 8px"><h2>日记</h2></div><div class="card" style="white-space:pre-wrap;font-size:14px;line-height:1.7;color:#c9cbdb">' + esc(d.note) + '</div>';
+    }
+    html += '<div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">关闭</button></div>';
+    openSheet(html);
+  }
+
+  /* ---------------- 首次引导 ---------------- */
+  var onbSel = [];
+  function openOnboarding() {
+    onbSel = ['早起', '健身', '不摄入糖'];
+    var html = '<div class="handle"></div><h3>你好，欢迎 👋</h3>' +
+      '<p class="desc">这是只属于你一个人的打卡本。先挑几个想坚持的习惯，之后随时能改。</p>' +
+      '<div class="field"><label>怎么称呼你（可跳过）</label><input id="onb-name" maxlength="12" placeholder="你的名字"></div>' +
+      '<div class="field"><label>先选几个（建议 2–4 个）</label><div class="chips">' +
+      PRESETS.map(function (p, i) {
+        var on = onbSel.indexOf(p.name) >= 0;
+        return '<button class="chip ' + (on ? 'on' : '') + '" data-act="onb-pick" data-i="' + i + '"><em>' + p.emoji + '</em>' + p.name + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="sheet-foot"><button class="btn primary block" data-act="onb-done">开始自律</button></div>' +
+      '<div class="empty" style="padding:12px 0 0"><span data-act="onb-empty" style="color:var(--a2)">先什么都不要，直接进去看看</span></div>';
+    openSheet(html);
+  }
+  function finishOnboarding(empty) {
+    var nameEl = $('#onb-name');
+    S.name = (nameEl ? nameEl.value : '').trim();
+    if (!empty) {
+      onbSel.forEach(function (n) {
+        var p = PRESETS.filter(function (x) { return x.name === n; })[0];
+        if (p) S.habits.push({ id: uid(), name: p.name, emoji: p.emoji, type: 'check', target: 1, unit: '', createdAt: Date.now(), archived: false });
+      });
+    }
+    S.onboarded = true;
+    save(); closeSheet(); render();
+    toast('开始吧，今天就算第一天');
+  }
+
+  /* ---------------- 数据导入导出 ---------------- */
+  var fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'application/json,.json';
+  fileInput.style.display = 'none';
+  document.body.appendChild(fileInput);
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var o = JSON.parse(rd.result);
+        if (!o || !Array.isArray(o.habits) || !o.days) throw new Error('bad');
+        S = migrate(o);
+        save(); render(); toast('已导入备份');
+      } catch (e) { toast('这个文件不是有效的备份'); }
+      fileInput.value = '';
+    };
+    rd.readAsText(f);
+  });
+
+  function exportData() {
+    var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'zilv-backup-' + todayKey() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    if (!S.settings) S.settings = {};
+    S.settings.lastExport = Date.now();
+    save();
+    toast('备份已导出');
+  }
+
+  /* ---------------- 安装 ---------------- */
+  var deferredPrompt = null;
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferredPrompt = e;
+    if (tab === 'me') render();
+  });
+
+  /* ---------------- 事件 ---------------- */
+  var noteTimer = null;
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.hasAttribute && t.hasAttribute('data-note')) {
+      var k = todayKey();
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(function () {
+        day(k).note = t.value;
+        save();
+      }, 350);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.id === 'todo-input') {
+      e.preventDefault(); addTodo();
+    }
+  });
+
+  function addTodo() {
+    var inp = $('#todo-input');
+    if (!inp) return;
+    var v = inp.value.trim();
+    if (!v) { inp.focus(); return; }
+    var d = day(todayKey());
+    d.todos.push({ id: uid(), text: v, done: false, at: Date.now() });
+    save(); render();
+    var ni = $('#todo-input'); if (ni) ni.focus();
+  }
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+
+    if (act === 'tab') { switchTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'habit-tap') {
+      var hid = btn.getAttribute('data-id');
+      var hh = S.habits.filter(function (x) { return x.id === hid; })[0];
+      if (!hh) return;
+      if (hh.type === 'count') { incCount(hid, 1, btn); return; }
+      if (hh.type === 'value') { openValueSheet(hid); return; }
+      toggleCheck(hid, btn); return;
+    }
+    if (act === 'count-inc') { incCount(btn.getAttribute('data-id'), 1, btn); return; }
+    if (act === 'count-dec') { incCount(btn.getAttribute('data-id'), -1, btn); return; }
+    if (act === 'week-inc') { addSession(btn.getAttribute('data-id'), 1, btn); return; }
+    if (act === 'week-dec') { addSession(btn.getAttribute('data-id'), -1, btn); return; }
+    if (act === 'value-open') { openValueSheet(btn.getAttribute('data-id')); return; }
+    if (act === 'value-save') { saveValue(btn.getAttribute('data-id')); return; }
+    if (act === 'todo-add') { addTodo(); return; }
+    if (act === 'todo-toggle') {
+      var d = day(todayKey());
+      var t = d.todos.filter(function (x) { return x.id === btn.getAttribute('data-id'); })[0];
+      if (t) { t.done = !t.done; if (t.done) { S.xp += 2; vibrate(8); } save(); awardBadges(); render(); }
+      return;
+    }
+    if (act === 'todo-del') {
+      var dd = day(todayKey());
+      dd.todos = dd.todos.filter(function (x) { return x.id !== btn.getAttribute('data-id'); });
+      save(); render(); return;
+    }
+    if (act === 'mood') {
+      var m = +btn.getAttribute('data-v');
+      var dk = day(todayKey());
+      dk.mood = dk.mood === m ? 0 : m;
+      save(); render(); return;
+    }
+    if (act === 'habit-new') { openHabitSheet(''); return; }
+    if (act === 'habit-edit') { openHabitSheet(btn.getAttribute('data-id')); return; }
+    if (act === 'habit-save') { saveHabit(btn.getAttribute('data-id')); return; }
+    if (act === 'habit-del') { deleteHabit(btn.getAttribute('data-id')); return; }
+    if (act === 'pick-emoji') {
+      sheetEmoji = btn.getAttribute('data-e');
+      Array.prototype.forEach.call(document.querySelectorAll('.emoji-cell'), function (c) { c.classList.remove('on'); });
+      btn.classList.add('on');
+      return;
+    }
+    if (act === 'h-type') {
+      sheetType = btn.getAttribute('data-t');
+      Array.prototype.forEach.call(document.querySelectorAll('.seg-item'), function (c) { c.classList.remove('on'); });
+      btn.classList.add('on');
+      syncTypeFields();
+      return;
+    }
+    if (act === 'edit-name') { openNameSheet(); return; }
+    if (act === 'name-save') {
+      var ni = $('#name-input'); S.name = (ni ? ni.value : '').trim(); save(); closeSheet(); render(); return;
+    }
+    if (act === 'cal-prev') { calOffset--; render(); return; }
+    if (act === 'cal-next') { if (calOffset < 0) { calOffset++; render(); } return; }
+    if (act === 'cal-day') { openDaySheet(btn.getAttribute('data-k')); return; }
+    if (act === 'sheet-close') { if (!S.onboarded) return; closeSheet(); return; }
+    if (act === 'export') { exportData(); return; }
+    if (act === 'import') { fileInput.click(); return; }
+    if (act === 'reset') {
+      if (confirm('清空所有打卡、日记和待办？此操作不可恢复。\n建议先导出备份。')) {
+        var keepName = S.name;
+        S = blankState(); S.name = keepName; S.onboarded = true;
+        save(); render(); toast('已清空');
+      }
+      return;
+    }
+    if (act === 'install') {
+      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+      return;
+    }
+    if (act === 'onb-pick') {
+      var i = +btn.getAttribute('data-i');
+      var nm = PRESETS[i].name;
+      var idx = onbSel.indexOf(nm);
+      if (idx >= 0) onbSel.splice(idx, 1); else onbSel.push(nm);
+      btn.classList.toggle('on');
+      return;
+    }
+    if (act === 'onb-done') { finishOnboarding(false); return; }
+    if (act === 'onb-empty') { finishOnboarding(true); return; }
+  });
+
+  /* ---------------- 启动 ---------------- */
+  // 预览用：?demo=1 且本地还没有数据时，灌一份示例数据（只在没有真实数据时生效）
+  function demoState() {
+    var st = blankState();
+    st.onboarded = true;
+    st.name = '小林';
+    var seeds = [
+      { name: '早起', emoji: '☀️', type: 'check' },
+      { name: '健身', emoji: '💪', type: 'weekly', target: 3 },
+      { name: '阅读 20 页', emoji: '📖', type: 'check' },
+      { name: '喝水', emoji: '💧', type: 'count', target: 8, unit: '杯' },
+      { name: '体重', emoji: '⚖️', type: 'value', unit: 'kg' }
+    ];
+    seeds.forEach(function (s, i) {
+      st.habits.push({
+        id: 'demo' + i, name: s.name, emoji: s.emoji, type: s.type,
+        target: s.target || 1, unit: s.unit || '',
+        createdAt: Date.now() - 40 * DAY, archived: false
+      });
+    });
+    var notes = ['今天状态一般，但还是动了。', '读完一章，比预期快。', '差点放弃，最后坚持住了。', '早睡以后早上真的不一样。'];
+    var xp = 0;
+    for (var back = 39; back >= 0; back--) {
+      var dt = new Date();
+      dt.setDate(dt.getDate() - back);
+      var k = fmt(dt);
+      var gap = (back < 30 && back > 0 && back % 11 === 3) ? true : false; // 制造一两个断点
+      if (gap) continue;
+      var d = st.days[k] = { checks: {}, counts: {}, values: {}, todos: [], mood: 0, note: '' };
+      st.habits.forEach(function (h, i) {
+        if (h.type === 'value') {
+          if (Math.random() < 0.7) d.values[h.id] = Math.round((71 + Math.sin(i + back / 3) * 1.6 + Math.random()) * 10) / 10;
+          return;
+        }
+        if (h.type === 'count') {
+          var n = Math.floor(Math.random() * (h.target + 1));
+          if (n > 0) d.counts[h.id] = n;
+          return;
+        }
+        if (h.type === 'weekly') {
+          if (Math.random() < 0.42) d.counts[h.id] = 1;
+          return;
+        }
+        var p = 0.92 - i * 0.05;
+        if (Math.random() < p) d.checks[h.id] = true;
+      });
+      xp += st.habits.filter(function (h) { return habitDone(h, d); }).length * 10;
+      d.mood = 3 + (back % 3 === 0 ? 1 : 0);
+      if (back % 4 === 0) d.note = notes[back % notes.length];
+      if (back % 5 === 0) d.todos = [{ id: 't' + back, text: '整理桌面 10 分钟', done: true }];
+      if (back % 7 === 0) d.todos = [{ id: 'u' + back, text: '给家里打个电话', done: false }];
+      var all = st.habits.filter(function (h) { return h.type !== 'weekly'; }).every(function (h) { return habitDone(h, d); });
+      if (all) { d.perfectBonus = true; xp += 20; }
+    }
+    var today = st.days[todayKey()];
+    if (!today) {
+      today = st.days[todayKey()] = { checks: {}, counts: {}, values: {}, todos: [], mood: 0, note: '' };
+    }
+    if (!today.counts) today.counts = {};
+    if (!today.values) today.values = {};
+    today.checks['demo0'] = true;
+    today.checks['demo2'] = true;
+    today.counts['demo1'] = 1;
+    today.counts['demo3'] = 5;
+    today.values['demo4'] = 71.4;
+    today.todos = [
+      { id: 'x1', text: '把简历改完', done: false },
+      { id: 'x2', text: '回邮件', done: true }
+    ];
+    today.mood = 4;
+    today.note = '晚上还有两件事没做，但今天没白过。';
+    st.xp = xp;
+    st.badges = BADGES.filter(function (b) { return true; }).slice(0, 7).map(function (b) { return b.id; });
+    return st;
+  }
+
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('demo') && !localStorage.getItem(KEY)) S = demoState();
+    var t = q.get('tab');
+    if (t === 'today' || t === 'calendar' || t === 'stats' || t === 'me') tab = t;
+  })();
+
+  render();
+  if (!S.onboarded) setTimeout(openOnboarding, 260);
+  awardBadges();
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+
+  // 午夜自动刷新“今天”
+  setInterval(function () {
+    var cur = todayKey();
+    if (cur !== renderToday.lastDay) {
+      renderToday.lastDay = cur;
+      if (tab === 'today') render();
+    }
+  }, 60000);
+  renderToday.lastDay = todayKey();
+})();
