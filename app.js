@@ -39,22 +39,66 @@
 
   // 中英双语激励语（按日期轮换）
   var QUOTES = [
-    { cn:'今天做一点，明天轻松一点。', en:'A little today makes tomorrow lighter.' },
-    { cn:'别等状态好，先开始，状态会跟上。', en:'Start before you feel ready.' },
-    { cn:'你不是没时间，你是在等一个借口。', en:"It's not time you lack, it's a reason." },
-    { cn:'重复，是普通人最狠的天赋。', en:'Repetition is the sharpest talent.' },
-    { cn:'慢一点没关系，别停就行。', en:'Slow is fine. Stopped is not.' },
-    { cn:'今天赢一次，明天就少怕一点。', en:'Win today, fear less tomorrow.' },
-    { cn:'习惯不是靠意志，是靠次数。', en:'Habits are built by reps, not will.' },
-    { cn:'你不必很厉害才开始。', en:'You do not have to be great to start.' },
-    { cn:'做得不完美，也比没做好。', en:'Done badly beats not done.' },
-    { cn:'把大目标拆成今天这一步。', en:'Break the goal into today.' },
-    { cn:'身体先动，情绪会跟上。', en:'Move first, motivation follows.' },
-    { cn:'每天进步 1%，一年是 37 倍。', en:'1% a day, 37x a year.' },
-    { cn:'你要的不是激情，是稳定。', en:'You need consistency, not hype.' },
-    { cn:'断了一次不算失败，停两次才算。', en:'One miss is not failure. Two is a habit.' },
-    { cn:'先照顾好自己，再谈自律。', en:'Take care of yourself first.' },
-    { cn:'今天的你，正在替明天的你铺路。', en:"Today's you paves tomorrow's road." }
+    { cn: "今天做一点，明天轻松一点。", en: "A little today makes tomorrow lighter." },
+    { cn: "别等状态好，先开始，状态会跟上。", en: "Start before you feel ready." },
+    { cn: "你不是没时间，你是在等一个借口。", en: "It's not time you lack, it's a reason." },
+    { cn: "重复，是普通人最狠的天赋。", en: "Repetition is the sharpest talent." },
+    { cn: "慢一点没关系，别停就行。", en: "Slow is fine. Stopped is not." },
+    { cn: "今天赢一次，明天就少怕一点。", en: "Win today, fear less tomorrow." },
+    { cn: "习惯不是靠意志，是靠次数。", en: "Habits are built by reps, not will." },
+    { cn: "你不必很厉害才开始。", en: "You do not have to be great to start." },
+    { cn: "做得不完美，也比没做好。", en: "Done badly beats not done." },
+    { cn: "把大目标拆成今天这一步。", en: "Break the goal into today." },
+    { cn: "身体先动，情绪会跟上。", en: "Move first, motivation follows." },
+    { cn: "每天进步 1%，一年是 37 倍。", en: "1% a day, 37x a year." },
+    { cn: "你要的不是激情，是稳定。", en: "You need consistency, not hype." },
+    { cn: "断了一次不算失败，停两次才算。", en: "One miss is not failure. Two is a habit." },
+    { cn: "先照顾好自己，再谈自律。", en: "Take care of yourself first." },
+    { cn: "今天的你，正在替明天的你铺路。", en: "Today's you paves tomorrow's road." },
+    { cn: "最难的从来不是开始，是第 8 天。", en: "Day 8 is harder than day 1." },
+    { cn: "你不需要动力，你需要一个随手就能做的动作。", en: "Make it small enough to start." },
+    { cn: "别和昨天的自己比狠，比坚持。", en: "Outlast yesterday's you." },
+    { cn: "想做就做，不想做也做一点。", en: "Do it, or do a little of it." },
+    { cn: "今天不想动，就只做 5 分钟。", en: "If you don't feel it, do 5 minutes." },
+    { cn: "进步是安静的，别指望掌声。", en: "Progress is quiet. Don't wait for applause." },
+    { cn: "你不是在打卡，你在给自己投票。", en: "Every check is a vote for who you are." },
+    { cn: "把手机放下 10 分钟，你就赢了一半。", en: "Put the phone down for 10 minutes." },
+    { cn: "坚持不是硬扛，是安排好。", en: "Discipline is design, not force." },
+    { cn: "早睡一天，明天多一半力气。", en: "Sleep well, get a stronger tomorrow." },
+    { cn: "允许自己慢，但不允许自己消失。", en: "Be slow, but don't disappear." },
+    { cn: "已经走了这么远，别停在半路。", en: "You've come this far. Don't stop halfway." },
+    { cn: "今天的懒，是明天的债。", en: "Today's laziness is tomorrow's debt." },
+    { cn: "把注意力还给自己的身体。", en: "Give your attention back to your body." },
+    { cn: "一次专注，胜过十次分心。", en: "One focus beats ten distractions." },
+    { cn: "先完成，再完美。", en: "Finish first, polish later." },
+    { cn: "你在训练的不是习惯，是自我信任。", en: "You're training self-trust, not habits." },
+    { cn: "小小的胜利，也是胜利。", en: "Small wins still count." },
+    { cn: "别等周一，今天就是周一。", en: "Don't wait for Monday. Today is Monday." },
+    { cn: "做得到就做，做不到就少做一点。", en: "If you can, do. If not, do less." },
+    { cn: "情绪会骗你，记录不会。", en: "Feelings lie. Records don't." },
+    { cn: "你不是懒，你只是太久没赢过。", en: "You're not lazy. You just haven't won in a while." },
+    { cn: "今天多走一步，明天少退两步。", en: "One step forward, two fewer back." },
+    { cn: "把今天过好，就是对未来最狠的报复。", en: "Own today, own tomorrow." },
+    { cn: "你正在变成那个说到做到的人。", en: "You're becoming someone who follows through." },
+    { cn: "不用证明给谁看，做给自己就行。", en: "No audience needed." },
+    { cn: "累就休息，不是放弃。", en: "Rest is not quitting." },
+    { cn: "每一次拒绝诱惑，都是一次升级。", en: "Every refusal is a level-up." },
+    { cn: "你在攒一种很贵的东西：可信度。", en: "You're saving something expensive: credibility." },
+    { cn: "不完美的一天，也值得打卡。", en: "An imperfect day still counts." },
+    { cn: "今天不刷，明天不愧。", en: "Skip it today, sleep proud tonight." },
+    { cn: "让身体带你走，别等心情。", en: "Let your body lead." },
+    { cn: "别人看不见的努力，最算数。", en: "Unseen effort counts the most." },
+    { cn: "专注一小时，比焦虑一天有用。", en: "One focused hour beats a day of worry." },
+    { cn: "你不是在坚持，你是在选择。", en: "You're not enduring. You're choosing." },
+    { cn: "把标准降到能开始的程度。", en: "Lower the bar until you start." },
+    { cn: "今天也要，和自己站在一边。", en: "Be on your own side today." },
+    { cn: "别追完美，追连续。", en: "Chase streaks, not perfection." },
+    { cn: "你比想象中更有韧性。", en: "You're tougher than you think." },
+    { cn: "一天一次，一年三百次。", en: "Once a day, three hundred a year." },
+    { cn: "先做该做的，再做想做的。", en: "First what matters, then what's fun." },
+    { cn: "你的努力，正在变成习惯的形状。", en: "Your effort is taking the shape of habit." },
+    { cn: "今天的坚持，是明天的底气。", en: "Today's discipline is tomorrow's confidence." },
+    { cn: "做完这一件，今天就够好了。", en: "Finish this one. Today is good enough." }
   ];
 
   // 每日随机挑战
@@ -111,6 +155,7 @@
       redeems: [],
       savings: { perDay: 5, goal: 200, total: 0 },
       lottery: {},
+      draw: {},
       challenges: {},
       quotes: {},
       milestones: []
@@ -142,6 +187,7 @@
     if (typeof s.savings.goal !== 'number') s.savings.goal = 200;
     if (typeof s.savings.total !== 'number') s.savings.total = 0;
     if (!s.lottery || typeof s.lottery !== 'object') s.lottery = {};
+    if (!s.draw || typeof s.draw !== 'object') s.draw = {};
     if (!s.challenges || typeof s.challenges !== 'object') s.challenges = {};
     if (!s.quotes || typeof s.quotes !== 'object') s.quotes = {};
     s.habits.forEach(function (h) {
@@ -452,6 +498,15 @@
       (chDone ? '<div class="ch-reward">+15</div>' : '<button class="ch-btn" data-act="challenge-done">完成</button>') +
       '</div>';
 
+    var dr = S.draw[k];
+    out += '<div class="draw-card' + (dr ? ' done' : '') + '">' +
+      '<div class="draw-e">' + (dr ? (dr.type === 'double' ? '⭐' : dr.type === 'coin' ? '💰' : '⚡') : '🃏') + '</div>' +
+      '<div class="draw-b"><div class="draw-t">今日抽卡</div><div class="draw-c">' +
+      (dr ? (dr.type === 'double' ? ('「' + esc(dr.name) + '」今天双倍金币')
+        : dr.type === 'coin' ? '抽到 30 金币' : '抽到 50 经验') : '抽一张，看今天的彩蛋') +
+      '</div></div>' +
+      (dr ? '' : '<button class="ch-btn" data-act="draw">抽卡</button>') + '</div>';
+
     out += '<div class="sec"><h2>今日习惯</h2><span class="link" data-act="habit-new">＋ 添加</span></div>';
     out += hs.length
       ? hs.map(function (h) { return habitRow(h, d); }).join('')
@@ -548,6 +603,8 @@
 
   function renderLog() {
     var out = '<div class="hi"><div><div class="date">回顾</div><div class="greet">成长日志</div></div>' + coinPill() + '</div>';
+    out += weeklyCard();
+    out += '<div style="height:14px"></div>';
     out += calendarCard();
     out += '<div class="sec"><h2>过去 12 周</h2><span class="link">越亮打得越多</span></div>';
     out += '<div class="card"><div class="heat">' + heatCard() + '</div></div>';
@@ -760,9 +817,11 @@
       vibrate(14);
     }
     var firstToday = S.quotes[todayKey()] == null;
+    var draw = S.draw[todayKey()];
+    var dbl = !!(draw && draw.type === 'double' && draw.habitId === id);
     afterChange(prevLevel, was
       ? { sound: 'undo', coins: -5 }
-      : { el: el, msg: '+10 XP · +5 币', xp: '+10', sound: 'check', coins: 5, quote: firstToday });
+      : { el: el, msg: dbl ? '+10 XP · 双倍 +10 币' : '+10 XP · +5 币', xp: '+10', sound: 'check', coins: dbl ? 10 : 5, quote: firstToday });
   }
 
   function incCount(id, delta, el) {
@@ -1156,6 +1215,75 @@
     render();
   }
 
+  function drawCard() {
+    var k = todayKey();
+    if (S.draw[k]) { toast('今天已经抽过了'); return; }
+    var hs = activeHabits();
+    var r = Math.random(), res;
+    if (hs.length && r < 0.6) {
+      var h = hs[Math.floor(Math.random() * hs.length)];
+      res = { type: 'double', habitId: h.id, name: h.name, emoji: h.emoji };
+    } else if (r < 0.9) {
+      res = { type: 'coin', v: 30 };
+      S.coins = (S.coins || 0) + 30;
+    } else {
+      res = { type: 'xp', v: 50 };
+      S.xp += 50;
+    }
+    S.draw[k] = res;
+    save(); sfx('achv');
+    burst(innerWidth / 2, innerHeight / 2);
+    toast(res.type === 'double' ? ('双倍卡：' + res.name + ' 今天双倍金币')
+      : res.type === 'coin' ? '抽到 30 金币' : '抽到 50 经验', true);
+    render();
+  }
+
+  function weekInfo() {
+    var start = weekStart(new Date());
+    var today = todayKey();
+    var cnt = 0, sum = 0, perfect = 0, checks = 0, bestK = '', bestR = -1;
+    for (var i = 0; i < 7; i++) {
+      var dt = new Date(start); dt.setDate(start.getDate() + i);
+      var k = fmt(dt);
+      if (k > today) break;
+      var r = ratio(k);
+      cnt++; sum += r;
+      if (r > bestR) { bestR = r; bestK = k; }
+      var dd = S.days[k];
+      if (dd && dd.perfectBonus) perfect++;
+      checks += doneCount(k);
+    }
+    var per = activeHabits().map(function (h) {
+      var n = 0;
+      for (var j = 0; j < 7; j++) {
+        var dt2 = new Date(start); dt2.setDate(start.getDate() + j);
+        var k2 = fmt(dt2); if (k2 > today) break;
+        if (habitDone(h, S.days[k2])) n++;
+      }
+      return { h: h, n: n };
+    }).sort(function (a, b) { return b.n - a.n; });
+    var endD = new Date(start); endD.setDate(start.getDate() + 6);
+    return { start: start, end: endD, rate: cnt ? Math.round(sum / cnt * 100) : 0, days: cnt, perfect: perfect, checks: checks, bestK: bestK, bestR: Math.max(bestR, 0), per: per };
+  }
+
+  function weeklyCard() {
+    var w = weekInfo();
+    var bestTxt = w.bestK ? ((parseKey(w.bestK).getMonth() + 1) + '月' + parseKey(w.bestK).getDate() + '日 · ' + Math.round(w.bestR * 100) + '%') : '—';
+    var topHabit = w.per[0] && w.per[0].n > 0 ? w.per[0] : null;
+    var tail = w.rate >= 80 ? '这个节奏已经很稳，别停。' : w.rate >= 50 ? '中段有点松，明后天补回来。' : '本周还在热身，明天算新的一天。';
+    return '<div class="card weekly"><div class="wk-top"><b>本周战报</b><span>' +
+      (w.start.getMonth() + 1) + '.' + w.start.getDate() + ' – ' + (w.end.getMonth() + 1) + '.' + w.end.getDate() + '</span></div>' +
+      '<div class="wk-grid">' +
+      '<div class="wk-cell"><b>' + w.rate + '%</b><span>完成率</span></div>' +
+      '<div class="wk-cell"><b>' + w.checks + '</b><span>打卡次数</span></div>' +
+      '<div class="wk-cell"><b>' + w.perfect + '</b><span>完美天数</span></div>' +
+      '<div class="wk-cell"><b>' + w.days + '</b><span>已过天数</span></div>' +
+      '</div>' +
+      '<div class="wk-line">最佳一天：' + bestTxt + '</div>' +
+      (topHabit ? '<div class="wk-line">最稳习惯：' + topHabit.h.emoji + ' ' + esc(topHabit.h.name) + '（' + topHabit.n + '/7）</div>' : '') +
+      '<div class="wk-quote">' + tail + '</div></div>';
+  }
+
   function openNameSheet() {
     openSheet(sheetTitle('怎么称呼你', '只用来在首页打招呼，可以随便写。') +
       '<div class="field"><label>名字</label><input id="name-input" maxlength="12" value="' + esc(S.name) + '" placeholder="例如：小王"></div>' +
@@ -1353,6 +1481,7 @@
       render();
       return;
     }
+    if (act === 'draw') { drawCard(); return; }
     if (act === 'lottery') { doLottery(); return; }
     if (act === 'redeem') { redeemShop(btn.getAttribute('data-id')); return; }
     if (act === 'shop-add') { openShopSheet(''); return; }
