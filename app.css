@@ -610,5 +610,18 @@ svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 @keyframes fadeout{to{opacity:0}}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* 打卡短提示 */
+.spark{
+  position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);
+  z-index:85;display:flex;align-items:baseline;gap:8px;padding:8px 16px;border-radius:10px;
+  background:rgba(8,20,34,.96);border:1px solid rgba(34,211,238,.45);
+  box-shadow:0 0 28px -10px rgba(34,211,238,.95);pointer-events:none;
+  animation:sparkIn .22s ease, sparkOut .3s ease 1.15s forwards;
+}
+.spark b{font-size:14px;color:#eafcff;font-weight:800}
+.spark span{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+@keyframes sparkIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes sparkOut{to{opacity:0;transform:translate(-50%,-8px)}}
 .view.switch>*{animation:in .3s ease both}
 .view.switch>.sec{animation:none}
