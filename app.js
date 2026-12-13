@@ -356,7 +356,7 @@
       var r = ratio(key), any = hasAny(key);
       var future = key > today;
       if (!future) { sum += r; cnt++; if (any) monthDays++; }
-      var style = any ? 'background:rgba(34,211,238,' + (0.14 + Math.pow(r, 1.35) * 0.66).toFixed(2) + ')' : '';
+      var style = any ? 'background:rgba(255,138,61,' + (0.20 + Math.pow(r, 1.35) * 0.72).toFixed(2) + ')' : '';
       cells += '<div class="cal-cell ' + (any ? 'has' : '') + (key === today ? ' today' : '') + (future ? ' future' : '') +
         '" style="' + style + '" data-act="cal-day" data-k="' + key + '">' + dd + '</div>';
     }
@@ -369,7 +369,7 @@
       '<button data-act="cal-prev" aria-label="上个月">‹</button>' +
       '<button data-act="cal-next" aria-label="下个月" ' + (calOffset >= 0 ? 'disabled style="opacity:.35"' : '') + '>›</button></div></div>' +
       '<div class="cal-grid">' + ['一','二','三','四','五','六','日'].map(function (w) { return '<div class="cal-wd">' + w + '</div>'; }).join('') + cells + '</div>' +
-      '<div class="legend"><span>少</span><i style="background:rgba(34,211,238,.18)"></i><i style="background:rgba(34,211,238,.45)"></i><i style="background:rgba(34,211,238,.8)"></i><span>多</span></div></div>';
+      '<div class="legend"><span>少</span><i style="background:rgba(255,138,61,.25)"></i><i style="background:rgba(255,138,61,.55)"></i><i style="background:rgba(255,138,61,.95)"></i><span>多</span></div></div>';
 
     out += '<div class="grid2" style="margin-top:12px">' +
       '<div class="card stat"><div class="k">本月打卡</div><div class="v">' + monthDays + '<small>天</small></div></div>' +
@@ -395,8 +395,8 @@
         var k = fmt(cursor);
         var future = k > today;
         var r = ratio(k), any = hasAny(k);
-        var bg = future ? 'background:rgba(255,255,255,.02)'
-          : any ? 'background:rgba(34,211,238,' + (0.16 + Math.pow(r, 1.3) * 0.72).toFixed(2) + ')'
+        var bg = future ? 'background:#FAF2E4'
+          : any ? 'background:rgba(255,138,61,' + (0.18 + Math.pow(r, 1.3) * 0.78).toFixed(2) + ')'
           : '';
         cols += '<i style="' + bg + '" title="' + k + '"></i>';
         cursor.setDate(cursor.getDate() + 1);
@@ -432,13 +432,13 @@
       return 'M' + seg.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L');
     }).join(' ');
     var dots = vals.length > 0 ? series.map(function (s, i) {
-      return s.v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.v).toFixed(1) + '" r="2.6" fill="#22d3ee"/>';
+      return s.v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.v).toFixed(1) + '" r="3" fill="#FF8A3D" stroke="#2B2118" stroke-width="1.4"/>';
     }).join('') : '';
     var last = vals[vals.length - 1];
     var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
     return '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
       '<path d="' + path + '" fill="none" stroke="url(#tg)" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>' +
+      '<defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFC93C"/><stop offset="1" stop-color="#FF8A3D"/></linearGradient></defs>' +
       dots + '</svg>' +
       '<div class="trend-meta"><span>最新 <b>' + last + (h.unit || '') + '</b></span><span>均值 <b>' + (Math.round(avg * 10) / 10) + (h.unit || '') + '</b></span><span>最高 <b>' + Math.max.apply(null, vals) + '</b></span></div>';
   }
@@ -560,6 +560,11 @@
       '<div class="row" data-act="reset"><span class="em">🗑️</span><span class="g" style="color:var(--danger)">清空所有数据</span><span class="hint">不可恢复</span></div></div>' +
       '<div class="empty" style="padding:8px 4px 0;text-align:left">' + expTxt + '。数据只在这台手机的浏览器里，换手机或清缓存前记得先导出。</div>';
 
+    var muted = !!(S.settings && S.settings.muted);
+    out += '<div class="sec"><h2>设置</h2></div><div class="card list">' +
+      '<div class="row" data-act="toggle-sound"><span class="em">' + (muted ? '🔇' : '🔊') + '</span>' +
+      '<span class="g">音效</span><span class="hint">' + (muted ? '已关闭' : '已开启') + ' ›</span></div></div>';
+
     var isiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     out += '<div class="sec"><h2>装到桌面</h2></div><div class="card">' +
       (deferredPrompt ? '<button class="btn primary block" data-act="install">📲 添加到手机桌面</button>' : '') +
@@ -600,17 +605,20 @@
     if (hs.length && hs.every(function (x) { return habitDone(x, d); }) && !d.perfectBonus) {
       d.perfectBonus = true;
       S.xp += 20;
+      sfx('goal');
       setTimeout(function () { toast('完美的一天 · +20 XP', true); }, 300);
     }
     save();
     if (opts && opts.el) {
       var r = opts.el.getBoundingClientRect();
       burst(r.right - 26, r.top + Math.min(r.height / 2, 28));
+      if (opts.xp) floatXp(r.right - 46, r.top + 2, opts.xp);
     }
+    if (opts && opts.sound) sfx(opts.sound);
     if (opts && opts.msg) toast(opts.msg);
     awardBadges();
     var lv = levelInfo(S.xp);
-    if (lv.lvl > prevLevel) setTimeout(function () { toast('升级！Lv.' + lv.lvl, true); }, 560);
+    if (lv.lvl > prevLevel) setTimeout(function () { levelUpOverlay(lv.lvl); }, 520);
     render();
   }
 
@@ -628,7 +636,7 @@
       S.xp += 10;
       vibrate(14);
     }
-    afterChange(prevLevel, was ? null : { el: el, msg: '+10 XP' });
+    afterChange(prevLevel, was ? { sound: 'undo' } : { el: el, msg: '+10 XP', xp: '+10', sound: 'check' });
   }
 
   function incCount(id, delta, el) {
@@ -653,7 +661,7 @@
     } else if (wasDone && !nowDone) {
       S.xp = Math.max(0, S.xp - 6);
     }
-    afterChange(prevLevel, delta > 0 ? { el: el } : null);
+    afterChange(prevLevel, delta > 0 ? { el: el, xp: '+2', sound: 'check' } : { sound: 'undo' });
   }
 
   function addSession(id, delta, el) {
@@ -673,12 +681,13 @@
     var bkey = wk + ':' + id;
     if (before < tgt && after >= tgt && !S.weekBonus[bkey]) {
       S.weekBonus[bkey] = 1; S.xp += 20;
+      sfx('goal');
       setTimeout(function () { toast('本周目标达成 +20 XP', true); }, 280);
     } else if (before >= tgt && after < tgt && S.weekBonus[bkey]) {
       delete S.weekBonus[bkey];
       S.xp = Math.max(0, S.xp - 20);
     }
-    afterChange(prevLevel, delta > 0 ? { el: el, msg: '+10 XP' } : null);
+    afterChange(prevLevel, delta > 0 ? { el: el, msg: '+10 XP', xp: '+10', sound: 'check' } : { sound: 'undo' });
   }
 
   function openValueSheet(id) {
@@ -707,7 +716,7 @@
     d.values[id] = num;
     if (first) { S.xp += 10; vibrate(14); }
     closeSheet();
-    afterChange(prevLevel, first ? { msg: '+10 XP' } : null);
+    afterChange(prevLevel, first ? { msg: '+10 XP', sound: 'check' } : { sound: 'undo' });
   }
 
   function awardBadges() {
@@ -719,7 +728,7 @@
       save();
       fresh.forEach(function (id, i) {
         var b = BADGES.filter(function (x) { return x.id === id; })[0];
-        setTimeout(function () { toast('🏆 解锁徽章：' + b.name, true); }, 700 + i * 900);
+        setTimeout(function () { achievementPopup(b); }, 700 + i * 1600);
       });
     }
   }
@@ -735,7 +744,7 @@
   }
   sizeFx(); addEventListener('resize', sizeFx);
   function burst(x, y) {
-    var colors = ['#8b5cf6', '#22d3ee', '#ffd166', '#34d399', '#ffffff'];
+    var colors = ['#FF8A3D', '#FFC93C', '#FF7A9C', '#3FC8A5', '#4DA3FF', '#ffffff'];
     for (var i = 0; i < 26; i++) {
       var a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
       parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, l: 1, s: 2 + Math.random() * 3, c: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
@@ -766,6 +775,84 @@
     el.textContent = msg;
     root.appendChild(el);
     setTimeout(function () { el.remove(); }, 2500);
+  }
+
+  /* ---------------- 音效 ---------------- */
+  var audioCtx = null;
+  function ac() {
+    if (S.settings && S.settings.muted) return null;
+    try {
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, at, dur, type, vol) {
+    var c = ac();
+    if (!c) return;
+    var t0 = c.currentTime + at;
+    var o = c.createOscillator();
+    var g = c.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol == null ? 0.15 : vol, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(c.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.03);
+  }
+  function sfx(kind) {
+    if (kind === 'check') {
+      tone(880, 0, 0.10, 'sine', 0.16);
+      tone(1318.5, 0.055, 0.16, 'sine', 0.13);
+    } else if (kind === 'undo') {
+      tone(392, 0, 0.09, 'sine', 0.09);
+      tone(294, 0.05, 0.12, 'sine', 0.08);
+    } else if (kind === 'goal') {
+      [523.3, 659.3, 784, 1046.5].forEach(function (f, i) { tone(f, i * 0.075, 0.22, 'triangle', 0.13); });
+    } else if (kind === 'level') {
+      [523.3, 659.3, 784, 1046.5, 1318.5].forEach(function (f, i) { tone(f, i * 0.085, 0.3, 'square', 0.06); });
+    } else if (kind === 'achv') {
+      [784, 987.8, 1174.7, 1568].forEach(function (f, i) { tone(f, i * 0.09, 0.28, 'triangle', 0.11); });
+    }
+  }
+
+  /* ---------------- 升级 / 成就 / 飘字 ---------------- */
+  function floatXp(x, y, text) {
+    var el = document.createElement('div');
+    el.className = 'floatxp';
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 950);
+  }
+  function levelUpOverlay(lvl) {
+    var el = document.createElement('div');
+    el.className = 'levelup';
+    el.innerHTML = '<div class="lu-card"><div class="lu-title">LEVEL UP</div>' +
+      '<div class="lu-num">' + lvl + '</div><div class="lu-sub">等级提升 · 继续保持</div></div>';
+    document.body.appendChild(el);
+    sfx('level');
+    burst(innerWidth / 2, innerHeight / 2);
+    setTimeout(function () { el.classList.add('out'); }, 1500);
+    setTimeout(function () { el.remove(); }, 1950);
+  }
+  function achievementPopup(b) {
+    var el = document.createElement('div');
+    el.className = 'achv';
+    el.innerHTML = '<div class="achv-card"><div class="achv-icon">' + b.icon + '</div>' +
+      '<div class="achv-k">解锁成就</div><div class="achv-name">' + esc(b.name) + '</div></div>';
+    document.body.appendChild(el);
+    sfx('achv');
+    burst(innerWidth / 2, innerHeight / 2);
+    setTimeout(function () { el.remove(); }, 2400);
   }
 
   /* ---------------- 弹层 ---------------- */
@@ -1056,6 +1143,15 @@
       if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
       return;
     }
+    if (act === 'toggle-sound') {
+      if (!S.settings) S.settings = {};
+      S.settings.muted = !S.settings.muted;
+      save();
+      render();
+      toast(S.settings.muted ? '音效已关闭' : '音效已开启');
+      if (!S.settings.muted) sfx('check');
+      return;
+    }
     if (act === 'onb-pick') {
       var i = +btn.getAttribute('data-i');
       var nm = PRESETS[i].name;
@@ -1140,7 +1236,7 @@
     today.mood = 4;
     today.note = '晚上还有两件事没做，但今天没白过。';
     st.xp = xp;
-    st.badges = BADGES.filter(function (b) { return true; }).slice(0, 7).map(function (b) { return b.id; });
+    st.badges = BADGES.map(function (b) { return b.id; }); // 预览时不再弹成就
     return st;
   }
 
