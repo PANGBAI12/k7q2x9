@@ -127,6 +127,22 @@
     { days:100, coins:2000, name:'百日成金' }
   ];
 
+  // 每次打卡的短提示
+  var SPARKS = [
+    { cn:'干得漂亮', en:'Nice.' },
+    { cn:'继续', en:'Keep going.' },
+    { cn:'就是这样', en:"That's it." },
+    { cn:'又近一步', en:'One step closer.' },
+    { cn:'稳住', en:'Stay steady.' },
+    { cn:'再来一个', en:'Next one.' },
+    { cn:'你在变强', en:"You're getting stronger." },
+    { cn:'别停', en:"Don't stop." },
+    { cn:'很好', en:'Good.' },
+    { cn:'这就是态度', en:"That's the attitude." },
+    { cn:'记下了', en:'Logged.' },
+    { cn:'优秀', en:'Excellent.' }
+  ];
+
   /* ---------------- 基础工具 ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -815,6 +831,7 @@
       if (opts.coins > 0) floatXp(r.right - 96, r.top + 18, '+' + opts.coins + ' 币');
     }
     if (opts && opts.sound) sfx(opts.sound);
+    if (opts && opts.spark) spark();
     if (opts && opts.msg) toast(opts.msg);
     if (opts && opts.quote) showDailyQuote();
     checkMilestones();
@@ -843,7 +860,7 @@
     var dbl = !!(draw && draw.type === 'double' && draw.habitId === id);
     afterChange(prevLevel, was
       ? { sound: 'undo', coins: -5 }
-      : { el: el, msg: dbl ? '+10 XP · 双倍 +10 币' : '+10 XP · +5 币', xp: '+10', sound: 'check', coins: dbl ? 10 : 5, quote: firstToday });
+      : { el: el, msg: dbl ? '+10 XP · 双倍 +10 币' : '+10 XP · +5 币', xp: '+10', sound: 'check', coins: dbl ? 10 : 5, quote: firstToday, spark: true });
   }
 
   function incCount(id, delta, el) {
@@ -869,7 +886,7 @@
       S.xp = Math.max(0, S.xp - 6);
     }
     afterChange(prevLevel, delta > 0
-      ? { el: el, xp: '+2', sound: 'check', coins: 1 }
+      ? { el: el, xp: '+2', sound: 'check', coins: 1, spark: true }
       : { sound: 'undo', coins: -1 });
   }
 
@@ -897,7 +914,7 @@
       S.xp = Math.max(0, S.xp - 20);
     }
     afterChange(prevLevel, delta > 0
-      ? { el: el, msg: '+10 XP · +10 币', xp: '+10', sound: 'check', coins: 10 }
+      ? { el: el, msg: '+10 XP · +10 币', xp: '+10', sound: 'check', coins: 10, spark: true }
       : { sound: 'undo', coins: -10 });
   }
 
@@ -927,7 +944,7 @@
     d.values[id] = num;
     if (first) { S.xp += 10; vibrate(14); }
     closeSheet();
-    afterChange(prevLevel, first ? { msg: '+10 XP · +5 币', sound: 'check', coins: 5 } : { sound: 'undo' });
+    afterChange(prevLevel, first ? { msg: '+10 XP · +5 币', sound: 'check', coins: 5, spark: true } : { sound: 'undo' });
   }
 
   function awardBadges() {
@@ -1080,6 +1097,19 @@
     return h % len;
   }
   function todayChallenge() { return CHALLENGES[dayIndex('c' + todayKey(), CHALLENGES.length)]; }
+
+  var lastSpark = -1;
+  function spark() {
+    var i = Math.floor(Math.random() * SPARKS.length);
+    if (i === lastSpark) i = (i + 1) % SPARKS.length;
+    lastSpark = i;
+    var s = SPARKS[i];
+    var el = document.createElement('div');
+    el.className = 'spark';
+    el.innerHTML = '<b>' + s.cn + '</b><span>' + s.en + '</span>';
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 1500);
+  }
 
   function showDailyQuote() {
     var k = todayKey();
