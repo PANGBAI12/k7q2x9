@@ -39,66 +39,66 @@
 
   // 中英双语激励语（按日期轮换）
   var QUOTES = [
-    { cn: "今天做一点，明天轻松一点。", en: "A little today makes tomorrow lighter." },
-    { cn: "别等状态好，先开始，状态会跟上。", en: "Start before you feel ready." },
-    { cn: "你不是没时间，你是在等一个借口。", en: "It's not time you lack, it's a reason." },
-    { cn: "重复，是普通人最狠的天赋。", en: "Repetition is the sharpest talent." },
-    { cn: "慢一点没关系，别停就行。", en: "Slow is fine. Stopped is not." },
-    { cn: "今天赢一次，明天就少怕一点。", en: "Win today, fear less tomorrow." },
-    { cn: "习惯不是靠意志，是靠次数。", en: "Habits are built by reps, not will." },
-    { cn: "你不必很厉害才开始。", en: "You do not have to be great to start." },
-    { cn: "做得不完美，也比没做好。", en: "Done badly beats not done." },
-    { cn: "把大目标拆成今天这一步。", en: "Break the goal into today." },
-    { cn: "身体先动，情绪会跟上。", en: "Move first, motivation follows." },
-    { cn: "每天进步 1%，一年是 37 倍。", en: "1% a day, 37x a year." },
-    { cn: "你要的不是激情，是稳定。", en: "You need consistency, not hype." },
-    { cn: "断了一次不算失败，停两次才算。", en: "One miss is not failure. Two is a habit." },
-    { cn: "先照顾好自己，再谈自律。", en: "Take care of yourself first." },
-    { cn: "今天的你，正在替明天的你铺路。", en: "Today's you paves tomorrow's road." },
-    { cn: "最难的从来不是开始，是第 8 天。", en: "Day 8 is harder than day 1." },
-    { cn: "你不需要动力，你需要一个随手就能做的动作。", en: "Make it small enough to start." },
-    { cn: "别和昨天的自己比狠，比坚持。", en: "Outlast yesterday's you." },
-    { cn: "想做就做，不想做也做一点。", en: "Do it, or do a little of it." },
-    { cn: "今天不想动，就只做 5 分钟。", en: "If you don't feel it, do 5 minutes." },
-    { cn: "进步是安静的，别指望掌声。", en: "Progress is quiet. Don't wait for applause." },
-    { cn: "你不是在打卡，你在给自己投票。", en: "Every check is a vote for who you are." },
-    { cn: "把手机放下 10 分钟，你就赢了一半。", en: "Put the phone down for 10 minutes." },
-    { cn: "坚持不是硬扛，是安排好。", en: "Discipline is design, not force." },
-    { cn: "早睡一天，明天多一半力气。", en: "Sleep well, get a stronger tomorrow." },
-    { cn: "允许自己慢，但不允许自己消失。", en: "Be slow, but don't disappear." },
-    { cn: "已经走了这么远，别停在半路。", en: "You've come this far. Don't stop halfway." },
-    { cn: "今天的懒，是明天的债。", en: "Today's laziness is tomorrow's debt." },
-    { cn: "把注意力还给自己的身体。", en: "Give your attention back to your body." },
-    { cn: "一次专注，胜过十次分心。", en: "One focus beats ten distractions." },
-    { cn: "先完成，再完美。", en: "Finish first, polish later." },
-    { cn: "你在训练的不是习惯，是自我信任。", en: "You're training self-trust, not habits." },
-    { cn: "小小的胜利，也是胜利。", en: "Small wins still count." },
-    { cn: "别等周一，今天就是周一。", en: "Don't wait for Monday. Today is Monday." },
-    { cn: "做得到就做，做不到就少做一点。", en: "If you can, do. If not, do less." },
-    { cn: "情绪会骗你，记录不会。", en: "Feelings lie. Records don't." },
-    { cn: "你不是懒，你只是太久没赢过。", en: "You're not lazy. You just haven't won in a while." },
-    { cn: "今天多走一步，明天少退两步。", en: "One step forward, two fewer back." },
-    { cn: "把今天过好，就是对未来最狠的报复。", en: "Own today, own tomorrow." },
-    { cn: "你正在变成那个说到做到的人。", en: "You're becoming someone who follows through." },
-    { cn: "不用证明给谁看，做给自己就行。", en: "No audience needed." },
-    { cn: "累就休息，不是放弃。", en: "Rest is not quitting." },
-    { cn: "每一次拒绝诱惑，都是一次升级。", en: "Every refusal is a level-up." },
-    { cn: "你在攒一种很贵的东西：可信度。", en: "You're saving something expensive: credibility." },
-    { cn: "不完美的一天，也值得打卡。", en: "An imperfect day still counts." },
-    { cn: "今天不刷，明天不愧。", en: "Skip it today, sleep proud tonight." },
-    { cn: "让身体带你走，别等心情。", en: "Let your body lead." },
-    { cn: "别人看不见的努力，最算数。", en: "Unseen effort counts the most." },
-    { cn: "专注一小时，比焦虑一天有用。", en: "One focused hour beats a day of worry." },
-    { cn: "你不是在坚持，你是在选择。", en: "You're not enduring. You're choosing." },
-    { cn: "把标准降到能开始的程度。", en: "Lower the bar until you start." },
-    { cn: "今天也要，和自己站在一边。", en: "Be on your own side today." },
-    { cn: "别追完美，追连续。", en: "Chase streaks, not perfection." },
-    { cn: "你比想象中更有韧性。", en: "You're tougher than you think." },
-    { cn: "一天一次，一年三百次。", en: "Once a day, three hundred a year." },
-    { cn: "先做该做的，再做想做的。", en: "First what matters, then what's fun." },
-    { cn: "你的努力，正在变成习惯的形状。", en: "Your effort is taking the shape of habit." },
-    { cn: "今天的坚持，是明天的底气。", en: "Today's discipline is tomorrow's confidence." },
-    { cn: "做完这一件，今天就够好了。", en: "Finish this one. Today is good enough." }
+    { cn: "你比你想象的更能扛。", en: "You're tougher than you think." },
+    { cn: "别等有状态，先动起来。", en: "Stop waiting. Start moving." },
+    { cn: "今天这一步，就是分水岭。", en: "This step today is the turning point." },
+    { cn: "你不是在坚持，你是在变强。", en: "You're not enduring. You're getting stronger." },
+    { cn: "想放弃的那一秒，才是真正的开始。", en: "The second you want to quit is where it starts." },
+    { cn: "你能做到，只是还没做完。", en: "You can do this. You're just not done yet." },
+    { cn: "干就完了。", en: "Just do it. No more talking." },
+    { cn: "别人在睡，你在赢。", en: "They're sleeping. You're winning." },
+    { cn: "今天的你，欠明天一个交代。", en: "Today owes tomorrow an answer." },
+    { cn: "再撑 10 分钟，今天就是你的。", en: "Ten more minutes and today is yours." },
+    { cn: "你已经在路上了，别回头。", en: "You're already on the way. Don't look back." },
+    { cn: "没有动力？做了就有。", en: "No motivation? Action creates it." },
+    { cn: "你比自己以为的更狠。", en: "You're fiercer than you think." },
+    { cn: "一次不落，就是最强的天赋。", en: "Never missing is a talent." },
+    { cn: "今天的苦，是明天的底气。", en: "Today's grind is tomorrow's confidence." },
+    { cn: "别让未来的你，讨厌现在的你。", en: "Don't let future you resent present you." },
+    { cn: "你已经赢过很多次了，这次也一样。", en: "You've won before. You'll win again." },
+    { cn: "现在开始，永远不晚。", en: "Start now. It's never too late." },
+    { cn: "你不需要完美，你需要完成。", en: "You don't need perfect. You need done." },
+    { cn: "每一勾，都是给未来的自己投票。", en: "Every check is a vote for your future." },
+    { cn: "你不是普通人，你是还没爆发的人。", en: "You're not ordinary. You're unexploded." },
+    { cn: "今天多扛一点，明天就轻一点。", en: "Carry more today, lighter tomorrow." },
+    { cn: "没人替你努力，也没人能拦你。", en: "Nobody can do it for you. Nobody can stop you." },
+    { cn: "你欠自己一次全力以赴。", en: "You owe yourself one all-out effort." },
+    { cn: "一次打卡，一次升级。", en: "One check-in, one level up." },
+    { cn: "别停在这里，你才走到一半。", en: "Don't stop here. You're halfway." },
+    { cn: "你的极限，比你想象得远。", en: "Your limit is further than you think." },
+    { cn: "今天不动，明天更不想动。", en: "Move today or regret tomorrow." },
+    { cn: "你不是在打卡，你在改命。", en: "You're not checking in. You're rewriting your life." },
+    { cn: "做那个说到做到的人。", en: "Be the one who follows through." },
+    { cn: "想变强？现在这一下就是。", en: "Want strength? This rep is it." },
+    { cn: "坚持 21 天，你会认不出自己。", en: "21 days and you won't recognize yourself." },
+    { cn: "你可以慢，但不能退。", en: "Go slow, never backward." },
+    { cn: "让今天的自己，值得被骄傲。", en: "Make yourself proud today." },
+    { cn: "别问能不能，先做。", en: "Don't ask if you can. Just go." },
+    { cn: "你还在这儿——已经赢过 90% 的人。", en: "You're still here. You've beaten 90%." },
+    { cn: "累，是因为你在往上走。", en: "Tired means you're climbing." },
+    { cn: "一次不够，就再来一次。", en: "Not enough? Again." },
+    { cn: "你的努力没有白费，它在攒。", en: "Your effort isn't wasted. It's compounding." },
+    { cn: "今天赢一小局，明天赢一大局。", en: "Win small today, big tomorrow." },
+    { cn: "别等明天，明天也有明天的借口。", en: "Don't wait. Tomorrow has its own excuses." },
+    { cn: "你正在成为你想成为的人。", en: "You're becoming who you want to be." },
+    { cn: "忍住这一下，你就赢了。", en: "Hold on one more second and you win." },
+    { cn: "全世界都在等你放弃，别如他们所愿。", en: "The world expects you to quit. Don't." },
+    { cn: "你不是没天赋，你是没坚持够。", en: "You're not untalented. You just haven't lasted." },
+    { cn: "今天也要狠狠爱自己一次。", en: "Love yourself hard today." },
+    { cn: "你比昨天强，这就够了。", en: "Stronger than yesterday. That's enough." },
+    { cn: "别管别人，跟自己较劲。", en: "Ignore them. Beat yourself." },
+    { cn: "现在不拼，什么时候拼？", en: "If not now, when?" },
+    { cn: "你的坚持，正在变成你的盔甲。", en: "Your discipline is becoming your armor." },
+    { cn: "一次到位，胜过十次打算。", en: "One done beats ten planned." },
+    { cn: "你值得更好的自己。", en: "You deserve a better you." },
+    { cn: "别怕慢，怕的是站住不动。", en: "Fear standing still, not going slow." },
+    { cn: "今天再狠一点。", en: "Be a little more ruthless today." },
+    { cn: "你不是在熬，你在锻造。", en: "You're not enduring. You're forging." },
+    { cn: "做完了，你就是赢家。", en: "Finish it. You win." },
+    { cn: "你的未来，正在看着你。", en: "Your future is watching." },
+    { cn: "再难，也就今天。", en: "Hard? It's only today." },
+    { cn: "你已经很厉害了，再厉害一点。", en: "You're already good. Be better." },
+    { cn: "冲。", en: "Go." }
   ];
 
   // 每日随机挑战
@@ -489,8 +489,9 @@
       '<div class="hero2-foot"><span>今天完成 ' + done + '/' + hs.length + ' 个</span><span>Lv.' + lv.lvl + ' · ' + lv.cur + '/' + lv.need + ' XP</span></div>' +
       '<div class="xpbar2"><i style="width:' + lv.pct + '%"></i></div></div>';
 
-    var dq = QUOTES[dayIndex(k, QUOTES.length)];
-    out += '<div class="quote-card"><div class="q-k">TODAY · 今日一句</div>' +
+    var qIdx = S.quotes[k] != null ? S.quotes[k] : dayIndex(k, QUOTES.length);
+    var dq = QUOTES[qIdx];
+    out += '<div class="quote-card"><div class="q-k">TODAY · 今日一句<span class="q-next" data-act="quote-next">换一句 ›</span></div>' +
       '<div class="q-cn">' + esc(dq.cn) + '</div><div class="q-en">' + esc(dq.en) + '</div></div>';
 
     var ch = todayChallenge(), chState = S.challenges[k];
@@ -1607,6 +1608,14 @@
     if (act === 'savings-edit') { openSavingsSheet(); return; }
     if (act === 'savings-save') { saveSavings(); return; }
     if (act === 'quote-close') { var qm = document.querySelector('.qm'); if (qm) qm.remove(); return; }
+    if (act === 'quote-next') {
+      var qk = todayKey();
+      var cur = S.quotes[qk] != null ? S.quotes[qk] : dayIndex(qk, QUOTES.length);
+      S.quotes[qk] = (cur + 1) % QUOTES.length;
+      save();
+      render();
+      return;
+    }
     if (act === 'pick-emoji') {
       sheetEmoji = btn.getAttribute('data-e');
       shopEmoji = sheetEmoji;
