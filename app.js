@@ -736,7 +736,9 @@
     var muted = !!(S.settings && S.settings.muted);
     out += '<div class="sec"><h2>设置</h2></div><div class="card list">' +
       '<div class="row" data-act="toggle-sound"><span class="em">' + (muted ? '🔇' : '🔊') + '</span>' +
-      '<span class="g">音效</span><span class="hint">' + (muted ? '已关闭' : '已开启') + ' ›</span></div></div>';
+      '<span class="g">音效</span><span class="hint">' + (muted ? '已关闭' : '已开启') + ' ›</span></div>' +
+      '<div class="row" data-act="force-update"><span class="em">🔄</span><span class="g">检查更新</span>' +
+      '<span class="hint">清缓存重载 ›</span></div></div>';
 
     var isiOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     out += '<div class="sec"><h2>装到桌面</h2></div><div class="card">' +
@@ -1641,6 +1643,20 @@
       if (!S.settings.muted) sfx('check');
       return;
     }
+    if (act === 'force-update') {
+      toast('正在清理缓存…');
+      var done = function () { location.reload(); };
+      try {
+        caches.keys().then(function (ks) {
+          return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+        }).then(function () {
+          return navigator.serviceWorker.getRegistrations ? navigator.serviceWorker.getRegistrations() : [];
+        }).then(function (rs) {
+          return Promise.all((rs || []).map(function (r) { return r.unregister(); }));
+        }).then(done).catch(done);
+      } catch (e) { done(); }
+      return;
+    }
     if (act === 'onb-pick') {
       var i = +btn.getAttribute('data-i');
       var nm = PRESETS[i].name;
@@ -1744,8 +1760,17 @@
   awardBadges();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloading) return;
+      if (window.top !== window.self) return;
+      reloading = true;
+      location.reload();
+    });
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        try { reg.update(); } catch (e) {}
+      }).catch(function () {});
     });
   }
 
