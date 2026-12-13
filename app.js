@@ -691,6 +691,15 @@
     out += '<div class="sec"><h2>奖励商店</h2><span class="link" data-act="shop-add">＋ 新奖励</span></div>' +
       '<div class="card list" style="padding:6px 14px">' + shopRows() + '</div>';
 
+    out += '<div class="sec"><h2>兑换记录</h2><span class="link">' + S.redeems.length + ' 次</span></div>' +
+      '<div class="card">' + (S.redeems.length ? S.redeems.slice(0, 30).map(function (r) {
+        var dt = new Date(r.at);
+        return '<div class="rd-row"><span class="rd-em">' + r.emoji + '</span><div class="rd-b">' +
+          '<div class="rd-n">' + esc(r.name) + '</div><div class="rd-t">' +
+          (dt.getMonth() + 1) + '月' + dt.getDate() + '日 ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + '</div></div>' +
+          '<span class="rd-c">-' + r.cost + ' 币</span></div>';
+      }).join('') : '<div class="empty">还没有兑换过，攒够金币来换一个</div>') + '</div>';
+
     out += '<div class="sec"><h2>存钱罐</h2><span class="link" data-act="savings-edit">设置</span></div>' + savingsCard();
 
     out += '<div class="sec"><h2>里程碑</h2><span class="link">' + S.milestones.length + '/' + MILESTONES.length + '</span></div>' +
@@ -945,7 +954,7 @@
   }
   sizeFx(); addEventListener('resize', sizeFx);
   function burst(x, y) {
-    var colors = ['#FF8A3D', '#FFC93C', '#FF7A9C', '#3FC8A5', '#4DA3FF', '#ffffff'];
+    var colors = ['#22D3EE', '#2DD4BF', '#3B82F6', '#8B5CF6', '#FBBF24', '#ffffff'];
     for (var i = 0; i < 26; i++) {
       var a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
       parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, l: 1, s: 2 + Math.random() * 3, c: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
@@ -1745,6 +1754,10 @@
     st.coins = 320;
     st.savings = { perDay: 5, goal: 200, total: 85 };
     st.milestones = [3, 7];
+    st.redeems = [
+      { id: 'r1', name: '一杯奶茶', emoji: '🧋', cost: 30, at: Date.now() - 2 * DAY },
+      { id: 'r2', name: '看一集剧', emoji: '📺', cost: 20, at: Date.now() - 5 * DAY }
+    ];
     return st;
   }
 
