@@ -1,5 +1,5 @@
 /* 自律打卡 service worker — 离线可用 */
-const V = 'zilv-v4';
+const V = 'zilv-v5';
 const ASSETS = [
   './',
   './index.html',
