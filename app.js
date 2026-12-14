@@ -240,6 +240,7 @@
   var SYNC = null;
   var syncTimer = null, syncing = false;
   var syncReady = true;
+  var syncErrMsg = '';
   function b64uDecode(s) {
     s = String(s).replace(/-/g, '+').replace(/_/g, '/');
     while (s.length % 4) s += '=';
@@ -273,7 +274,16 @@
     };
     if (body) opt.body = JSON.stringify(body);
     return fetch('https://api.github.com' + path, opt).then(function (r) {
-      return r.json().then(function (j) { return { ok: r.ok, status: r.status, data: j }; });
+      return r.json().then(function (j) {
+        if (!r.ok) syncErrMsg = 'HTTP ' + r.status + (j && j.message ? (' · ' + j.message) : '');
+        return { ok: r.ok, status: r.status, data: j };
+      }, function () {
+        if (!r.ok) syncErrMsg = 'HTTP ' + r.status;
+        return { ok: r.ok, status: r.status, data: {} };
+      });
+    }).catch(function (e) {
+      syncErrMsg = '网络不通：' + (e && e.message ? e.message : 'fetch failed');
+      throw e;
     });
   }
   function syncPull(force) {
@@ -627,6 +637,18 @@
     return '<button class="coinpill" data-act="tab" data-tab="rewards"><span>💰</span>' + (S.coins || 0) + '</button>';
   }
 
+  function syncBanner() {
+    if (!SYNC) {
+      return '<div class="syncbar bad" data-act="sync-help">⚠️ 云端备份未开启 · 清后台/关机可能丢数据 <b>点这里看怎么开 ›</b></div>';
+    }
+    if (syncErrMsg) {
+      return '<div class="syncbar bad">⚠️ 同步失败：' + esc(syncErrMsg) + '</div>';
+    }
+    var ls = (S.settings && S.settings.lastSync) || 0;
+    var txt = ls ? ('已同步 · ' + Math.max(0, Math.round((Date.now() - ls) / 60000)) + ' 分钟前') : '已连接 · 等待首次同步';
+    return '<div class="syncbar ok">☁️ ' + txt + '</div>';
+  }
+
   function renderToday() {
     var k = todayKey(), d = day(k), hs = dailyHabits();
     var done = hs.filter(function (h) { return habitDone(h, d); }).length;
@@ -636,6 +658,8 @@
     var hh = now.getHours();
     var greet = hh < 5 ? '夜深了' : hh < 11 ? '早上好' : hh < 14 ? '中午好' : hh < 18 ? '下午好' : '晚上好';
     var out = '';
+
+    out += syncBanner();
 
     out += '<div class="hi"><div><div class="date">' + (now.getMonth() + 1) + '月' + now.getDate() + '日 周' + '日一二三四五六'[now.getDay()] + '</div>' +
       '<div class="greet">' + greet + (S.name ? '，<em>' + esc(S.name) + '</em>' : '') + '</div></div>' + coinPill() + '</div>';
@@ -1982,6 +2006,12 @@
       if (!SYNC) { toast('未开启云同步'); return; }
       toast('正在同步…');
       syncPush(50);
+      return;
+    }
+    if (act === 'sync-help') {
+      openSheet(sheetTitle('怎么开启云端备份', '只要一次：用手机扫我发的二维码，或打开那个带 <b>#s=</b> 的长链接，然后把它「添加到桌面」。之后清后台、关机、换浏览器都不会再丢数据。') +
+        '<div class="empty" style="text-align:left;padding:0 0 8px">判断有没有开启：<br>· 首页顶部显示「☁️ 已同步」= 开了<br>· 显示橙黄色警告 = 还没开</div>' +
+        '<div class="sheet-foot"><button class="btn primary block" data-act="sheet-close">知道了</button></div>');
       return;
     }
     if (act === 'import') { fileInput.click(); return; }
