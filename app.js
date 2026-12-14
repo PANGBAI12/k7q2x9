@@ -491,7 +491,7 @@
         var future = k > today;
         var r = ratio(k), any = hasAny(k);
         var bg = future ? 'background:#FAF2E4'
-          : any ? 'background:rgba(255,138,61,' + (0.18 + Math.pow(r, 1.3) * 0.78).toFixed(2) + ')'
+          : any ? 'background:rgba(47,128,237,' + (0.18 + Math.pow(r, 1.3) * 0.78).toFixed(2) + ')'
           : '';
         cols += '<i style="' + bg + '" title="' + k + '"></i>';
         cursor.setDate(cursor.getDate() + 1);
@@ -527,13 +527,13 @@
       return 'M' + seg.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L');
     }).join(' ');
     var dots = series.map(function (s, i) {
-      return s.v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.v).toFixed(1) + '" r="3" fill="#FF8A3D" stroke="#2B2118" stroke-width="1.4"/>';
+      return s.v == null ? '' : '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.v).toFixed(1) + '" r="3" fill="#2F80ED" stroke="#fff" stroke-width="1.4"/>';
     }).join('');
     var last = vals[vals.length - 1];
     var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
     return '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
       '<path d="' + path + '" fill="none" stroke="url(#tg)" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFC93C"/><stop offset="1" stop-color="#FF8A3D"/></linearGradient></defs>' +
+      '<defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7CC7FF"/><stop offset="1" stop-color="#2F80ED"/></linearGradient></defs>' +
       dots + '</svg>' +
       '<div class="trend-meta"><span>最新 <b>' + last + (h.unit || '') + '</b></span><span>均值 <b>' + (Math.round(avg * 10) / 10) + (h.unit || '') + '</b></span><span>最高 <b>' + Math.max.apply(null, vals) + '</b></span></div>';
   }
@@ -631,7 +631,7 @@
       var r = ratio(key), any = hasAny(key);
       var future = key > today;
       if (!future) { sum += r; cnt++; if (any) monthDays++; }
-      var style = any ? 'background:rgba(255,138,61,' + (0.20 + Math.pow(r, 1.35) * 0.72).toFixed(2) + ')' : '';
+      var style = any ? 'background:rgba(47,128,237,' + (0.20 + Math.pow(r, 1.35) * 0.72).toFixed(2) + ')' : '';
       cells += '<div class="cal-cell ' + (any ? 'has' : '') + (key === today ? ' today' : '') + (future ? ' future' : '') +
         '" style="' + style + '" data-act="cal-day" data-k="' + key + '">' + dd + '</div>';
     }
