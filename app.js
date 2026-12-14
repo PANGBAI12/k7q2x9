@@ -247,6 +247,16 @@
     return decodeURIComponent(escape(atob(s)));
   }
   function parseSync() {
+    var pm = /\/s\/([A-Za-z0-9_-]{20,})\/?$/.exec(location.pathname || '');
+    if (pm) {
+      try {
+        var pcfg = JSON.parse(b64uDecode(pm[1]));
+        if (pcfg && pcfg.r && pcfg.t) {
+          try { localStorage.setItem('zilv.sync', JSON.stringify(pcfg)); } catch (e) {}
+          return pcfg;
+        }
+      } catch (e) {}
+    }
     var m = /[?#&]s=([^&]+)/.exec((location.search || '') + (location.hash || ''));
     if (m) {
       try {
@@ -2178,6 +2188,12 @@
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     var reloading = false;
+    var basePath = (function () {
+      var p = location.pathname || '/';
+      var i = p.indexOf('/s/');
+      if (i >= 0) return p.slice(0, i + 1);
+      return p.replace(/[^/]*$/, '');
+    })();
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloading) return;
       if (window.top !== window.self) return;
@@ -2185,7 +2201,7 @@
       location.reload();
     });
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      navigator.serviceWorker.register(basePath + 'sw.js', { updateViaCache: 'none', scope: basePath }).then(function (reg) {
         try { reg.update(); } catch (e) {}
       }).catch(function () {});
     });
