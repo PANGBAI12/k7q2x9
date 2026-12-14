@@ -223,11 +223,67 @@
     return s;
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+    var raw;
+    try { raw = JSON.stringify(S); } catch (e) { return; }
+    try { localStorage.setItem(KEY, raw); storageOK = true; }
     catch (e) {
       storageOK = false;
       if (!save.warned) { save.warned = true; toast('存储空间已满，本次修改可能没保存'); }
     }
+    try { idbPut('state', raw); } catch (e) {}
+  }
+
+  /* ---------------- 本机双保险：localStorage + IndexedDB ---------------- */
+  var idbDb = null;
+  function idbOpen(cb) {
+    if (!('indexedDB' in window)) { cb(null); return; }
+    if (idbDb) { cb(idbDb); return; }
+    try {
+      var req = indexedDB.open('zilv-data', 1);
+      req.onupgradeneeded = function () { try { req.result.createObjectStore('kv'); } catch (e) {} };
+      req.onsuccess = function () { idbDb = req.result; cb(idbDb); };
+      req.onerror = function () { cb(null); };
+      req.onblocked = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function idbPut(key, val) {
+    idbOpen(function (db) {
+      if (!db) return;
+      try { db.transaction('kv', 'readwrite').objectStore('kv').put(val, key); } catch (e) {}
+    });
+  }
+  function idbGet(key, cb) {
+    idbOpen(function (db) {
+      if (!db) { cb(null); return; }
+      try {
+        var req = db.transaction('kv').objectStore('kv').get(key);
+        req.onsuccess = function () { cb(req.result || null); };
+        req.onerror = function () { cb(null); };
+      } catch (e) { cb(null); }
+    });
+  }
+  function storageSelfCheck() {
+    try {
+      var t = '__ztest__';
+      localStorage.setItem(t, '1');
+      if (localStorage.getItem(t) !== '1') throw new Error('read');
+      localStorage.removeItem(t);
+      return true;
+    } catch (e) { return false; }
+  }
+  function restoreFromIDB() {
+    try { if (localStorage.getItem(KEY)) return; } catch (e) { return; }
+    idbGet('state', function (raw) {
+      if (!raw) return;
+      try {
+        var o = JSON.parse(raw);
+        if (!o || !Array.isArray(o.habits) || !o.habits.length) return;
+        S = migrate(o);
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        render();
+        toast('已从本机备份恢复数据');
+      } catch (e) {}
+    });
   }
 
   /* ---------------- 时间/习惯辅助 ---------------- */
@@ -600,6 +656,72 @@
     return out + '</div></div>';
   }
 
+  function monthStat(h) {
+    var now = new Date();
+    var y = now.getFullYear(), m = now.getMonth();
+    var days = now.getDate();
+    var cnt = 0;
+    for (var d = 1; d <= days; d++) {
+      var k = fmt(new Date(y, m, d));
+      if (h.type === 'weekly') {
+        var dd = S.days[k];
+        if (dd && dd.counts && dd.counts[h.id]) cnt++;
+      } else if (habitDone(h, S.days[k])) cnt++;
+    }
+    return { cnt: cnt, days: days, rate: days ? Math.round(cnt / days * 100) : 0 };
+  }
+
+  function habitOverview() {
+    var hs = activeHabits();
+    if (!hs.length) return '<div class="card"><div class="empty">还没有习惯</div></div>';
+    var today = todayKey();
+    return '<div class="card" style="padding:6px 14px">' + hs.map(function (h) {
+      var st = monthStat(h);
+      var doneToday = h.type === 'weekly'
+        ? weekSessions(h) >= (h.target || 1)
+        : habitDone(h, S.days[today]);
+      return '<div class="ov-row" data-act="habit-history" data-id="' + h.id + '">' +
+        '<div class="ov-em">' + h.emoji + '</div>' +
+        '<div class="ov-b"><div class="ov-top"><b>' + esc(h.name) + '</b>' +
+        '<span class="ov-today ' + (doneToday ? 'on' : '') + '">' + (doneToday ? '今天 ✓' : '今天未完成') + '</span></div>' +
+        '<div class="ov-meta">本月 ' + st.cnt + '/' + st.days + ' 天 · ' + st.rate + '%</div>' +
+        '<div class="ov-bar"><i style="width:' + st.rate + '%"></i></div></div>' +
+        '<div class="ov-go">›</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function openHabitHistory(id) {
+    var h = S.habits.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    var first = (new Date(y, m, 1).getDay() + 6) % 7;
+    var days = new Date(y, m + 1, 0).getDate();
+    var today = todayKey();
+    var cells = '';
+    for (var i = 0; i < first; i++) cells += '<div class="cal-cell blank"></div>';
+    for (var d = 1; d <= days; d++) {
+      var k = fmt(new Date(y, m, d));
+      var done = h.type === 'weekly'
+        ? !!(S.days[k] && S.days[k].counts && S.days[k].counts[h.id])
+        : habitDone(h, S.days[k]);
+      var style = done ? 'background:linear-gradient(140deg,#4FACFE,#2F80ED)' : '';
+      cells += '<div class="cal-cell ' + (done ? 'has' : '') + (k === today ? ' today' : '') + (k > today ? ' future' : '') +
+        '" style="' + style + '">' + d + '</div>';
+    }
+    var st = monthStat(h);
+    var streakN = h.type === 'weekly' ? weeklyStreak(h) : habitStreak(h.id);
+    openSheet(sheetTitle(h.emoji + ' ' + esc(h.name), null) +
+      '<div class="ov-sum">' +
+      '<div><b>' + st.cnt + '</b><span>本月完成</span></div>' +
+      '<div><b>' + st.rate + '%</b><span>完成率</span></div>' +
+      '<div><b>' + streakN + '</b><span>' + (h.type === 'weekly' ? '连续周' : '连续天') + '</span></div>' +
+      '</div>' +
+      '<div class="cal-grid" style="margin-top:16px">' +
+      ['一', '二', '三', '四', '五', '六', '日'].map(function (w) { return '<div class="cal-wd">' + w + '</div>'; }).join('') +
+      cells + '</div>' +
+      '<div class="sheet-foot"><button class="btn primary block" data-act="sheet-close">知道了</button></div>');
+  }
+
   function renderTimeline() {
     var keys = Object.keys(S.days).sort().reverse().slice(0, 30);
     if (!keys.length) return '<div class="card"><div class="empty">还没有记录，今天就开始吧。</div></div>';
@@ -626,6 +748,8 @@
     var out = '<div class="hi"><div><div class="date">回顾</div><div class="greet">成长日志</div></div>' + coinPill() + '</div>';
     out += weeklyCard();
     out += '<div style="height:14px"></div>';
+    out += '<div class="sec"><h2>各习惯总览</h2><span class="link">点开看详情</span></div>';
+    out += habitOverview();
     out += calendarCard();
     out += '<div class="sec"><h2>过去 12 周</h2><span class="link">越亮打得越多</span></div>';
     out += '<div class="card"><div class="heat">' + heatCard() + '</div></div>';
@@ -1734,6 +1858,7 @@
     if (act === 'cal-prev') { calOffset--; render(); return; }
     if (act === 'cal-next') { if (calOffset < 0) { calOffset++; render(); } return; }
     if (act === 'cal-day') { openDaySheet(btn.getAttribute('data-k')); return; }
+    if (act === 'habit-history') { openHabitHistory(btn.getAttribute('data-id')); return; }
     if (act === 'sheet-close') { if (!S.onboarded) return; closeSheet(); return; }
     if (act === 'export') { exportData(); return; }
     if (act === 'copy-backup') { copyBackup(); return; }
@@ -1880,6 +2005,12 @@
   render();
   if (!S.onboarded) setTimeout(openOnboarding, 260);
   awardBadges();
+  storageOK = storageSelfCheck();
+  if (!storageOK) setTimeout(function () { toast('当前浏览器无法长期保存数据，请勿用无痕模式'); }, 1200);
+  restoreFromIDB();
+  if (navigator.storage && navigator.storage.persist) {
+    try { navigator.storage.persist().catch(function () {}); } catch (e) {}
+  }
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     var reloading = false;
