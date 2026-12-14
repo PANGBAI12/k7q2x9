@@ -2019,7 +2019,13 @@
       return;
     }
     if (act === 'sync-help') {
-      openSheet(sheetTitle('怎么开启云端备份', '只要一次：用手机扫我发的二维码，或打开那个带 <b>#s=</b> 的长链接，然后把它「添加到桌面」。之后清后台、关机、换浏览器都不会再丢数据。') +
+      var cur = '';
+      try { cur = location.href; } catch (e) {}
+      var info = '<div class="empty" style="text-align:left;padding:0 0 10px">' +
+        '当前地址：<br><span style="word-break:break-all;font-size:11px">' + esc(cur.length > 120 ? cur.slice(0, 120) + '…' : cur) + '</span><br><br>' +
+        '同步配置：<b>' + (SYNC ? '已读取' : '没有读取到') + '</b></div>';
+      openSheet(sheetTitle('怎么开启云端备份', '只要一次：用手机扫我发的二维码，或打开那个带 <b>/s/</b> 的长链接，然后把它「添加到桌面」。之后清后台、关机、换浏览器都不会再丢数据。') +
+        info +
         '<div class="empty" style="text-align:left;padding:0 0 8px">判断有没有开启：<br>· 首页顶部显示「☁️ 已同步」= 开了<br>· 显示橙黄色警告 = 还没开</div>' +
         '<div class="sheet-foot"><button class="btn primary block" data-act="sheet-close">知道了</button></div>');
       return;
