@@ -649,7 +649,10 @@
 
   function syncBanner() {
     if (!SYNC) {
-      return '<div class="syncbar bad" data-act="sync-help">⚠️ 云端备份未开启 · 清后台/关机可能丢数据 <b>点这里看怎么开 ›</b></div>';
+      if (!storageOK) {
+        return '<div class="syncbar bad" data-act="sync-help">⚠️ 这个浏览器无法长期保存数据（可能开了无痕） <b>点这里看怎么办 ›</b></div>';
+      }
+      return '';
     }
     if (syncErrMsg) {
       return '<div class="syncbar bad">⚠️ 同步失败：' + esc(syncErrMsg) + '</div>';
