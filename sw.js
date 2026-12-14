@@ -1,12 +1,12 @@
 /* 自律打卡 service worker — 离线可用，且优先拿新代码 */
-const V = 'zilv-v20';
+const V = 'zilv-v21';
 const ASSETS = [
   './',
   './index.html',
   './app.css',
   './app.js',
-  './app.css?v=19',
-  './app.js?v=19',
+  './app.css?v=20',
+  './app.js?v=20',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
