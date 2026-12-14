@@ -179,6 +179,7 @@
   }
   var S = load();
   var storageOK = true;
+  var prevOpenAt = 0;
 
   function load() {
     try {
@@ -901,9 +902,23 @@
         : '安卓 Chrome：右上角 ⋮ →「安装应用」／「添加到主屏幕」。') +
       '<br>装成 App 后可以离线打开，数据也不会被系统清掉。</div></div>';
 
+    var lastTxt;
+    if (!prevOpenAt) lastTxt = '无记录（可能被浏览器清理过，或第一次打开）';
+    else {
+      var mins = Math.round((Date.now() - prevOpenAt) / 60000);
+      lastTxt = mins < 1 ? '刚刚' : mins < 60 ? (mins + ' 分钟前') : (Math.round(mins / 60) + ' 小时前');
+    }
+    out += '<div class="sec"><h2>存储体检</h2></div><div class="card list">' +
+      '<div class="row"><span class="em">' + (storageOK ? '✅' : '⚠️') + '</span><span class="g">存储状态</span>' +
+      '<span class="hint">' + (storageOK ? '正常' : '不可用') + '</span></div>' +
+      '<div class="row"><span class="em">🕒</span><span class="g">上次打开</span><span class="hint">' + lastTxt + '</span></div>' +
+      '</div>' +
+      '<div class="empty" style="padding:8px 4px 0;text-align:left">' +
+      '如果每次打开这里都显示「无记录」，说明这个浏览器把网页数据清掉了——换浏览器或装到桌面才能解决。' +
+      '</div>';
+
     out += '<div class="sec"><h2>关于</h2></div><div class="card"><div class="empty" style="text-align:left;padding:4px 2px">' +
-      '自律打卡 v3.0<br>所有数据只存在这台手机的浏览器里，不上传任何服务器。<br>' +
-      (storageOK ? '当前存储正常。' : '<span style="color:#D6335A">存储不可用，数据可能无法保存。</span>') +
+      '自律打卡 v6.0<br>所有数据只存在这台手机的浏览器里，不上传任何服务器。<br>' +
       '</div></div>';
     return out;
   }
@@ -2006,6 +2021,10 @@
   if (!S.onboarded) setTimeout(openOnboarding, 260);
   awardBadges();
   storageOK = storageSelfCheck();
+  prevOpenAt = (S.settings && S.settings.lastOpen) || 0;
+  if (!S.settings) S.settings = {};
+  S.settings.lastOpen = Date.now();
+  save();
   if (!storageOK) setTimeout(function () { toast('当前浏览器无法长期保存数据，请勿用无痕模式'); }, 1200);
   restoreFromIDB();
   if (navigator.storage && navigator.storage.persist) {
