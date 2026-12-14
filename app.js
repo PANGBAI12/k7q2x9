@@ -225,6 +225,7 @@
   }
   function save() {
     var raw;
+    S.savedAt = Date.now();
     try { raw = JSON.stringify(S); } catch (e) { return; }
     try { localStorage.setItem(KEY, raw); storageOK = true; }
     catch (e) {
@@ -232,6 +233,89 @@
       if (!save.warned) { save.warned = true; toast('存储空间已满，本次修改可能没保存'); }
     }
     try { idbPut('state', raw); } catch (e) {}
+    try { syncPush(); } catch (e) {}
+  }
+
+  /* ---------------- 云同步（GitHub 私有仓库） ---------------- */
+  var SYNC = null;
+  var syncTimer = null, syncing = false;
+  var syncReady = true;
+  function b64uDecode(s) {
+    s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(atob(s)));
+  }
+  function parseSync() {
+    var m = /[#&]s=([^&]+)/.exec(location.hash || '');
+    if (m) {
+      try {
+        var cfg = JSON.parse(b64uDecode(m[1]));
+        if (cfg && cfg.r && cfg.t) {
+          try { localStorage.setItem('zilv.sync', JSON.stringify(cfg)); } catch (e) {}
+          return cfg;
+        }
+      } catch (e) {}
+    }
+    try {
+      var raw = localStorage.getItem('zilv.sync');
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+  function syncApi(method, path, body) {
+    var opt = {
+      method: method,
+      headers: {
+        'Authorization': 'Bearer ' + SYNC.t,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      }
+    };
+    if (body) opt.body = JSON.stringify(body);
+    return fetch('https://api.github.com' + path, opt).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, data: j }; });
+    });
+  }
+  function syncPull(force) {
+    if (!SYNC) return Promise.resolve();
+    return syncApi('GET', '/repos/' + SYNC.r + '/contents/state.json?t=' + Date.now()).then(function (res) {
+      if (!res.ok || !res.data || !res.data.content) return;
+      var txt = decodeURIComponent(escape(atob(String(res.data.content).replace(/\n/g, ''))));
+      var o = JSON.parse(txt);
+      if (!o || !Array.isArray(o.habits) || !o.habits.length) return;
+      var localSaved = S.savedAt || 0;
+      var cloudSaved = o.savedAt || 0;
+      if (!force && cloudSaved <= localSaved) return;
+      S = migrate(o);
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      render();
+      toast('已从云端恢复数据');
+    }).catch(function () {});
+  }
+  function syncPush(delay) {
+    if (!SYNC || !syncReady || syncing) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      if (syncing) { syncPush(1500); return; }
+      syncing = true;
+      syncApi('GET', '/repos/' + SYNC.r + '/contents/state.json?t=' + Date.now()).then(function (res) {
+        var sha = res.ok && res.data ? res.data.sha : null;
+        var body = {
+          message: 'sync ' + new Date().toISOString(),
+          content: btoa(unescape(encodeURIComponent(JSON.stringify(S)))),
+          branch: 'main'
+        };
+        if (sha) body.sha = sha;
+        return syncApi('PUT', '/repos/' + SYNC.r + '/contents/state.json', body);
+      }).then(function (res) {
+        syncing = false;
+        if (res && res.ok) {
+          S.settings = S.settings || {};
+          S.settings.lastSync = Date.now();
+          try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        }
+      }).catch(function () { syncing = false; });
+    }, delay || 2500);
   }
 
   /* ---------------- 本机双保险：localStorage + IndexedDB ---------------- */
@@ -901,6 +985,21 @@
         ? 'iPhone：用 Safari 打开 → 点底部「分享」→「添加到主屏幕」。'
         : '安卓 Chrome：右上角 ⋮ →「安装应用」／「添加到主屏幕」。') +
       '<br>装成 App 后可以离线打开，数据也不会被系统清掉。</div></div>';
+
+    var syncHint = '未开启';
+    if (SYNC) {
+      var ls = (S.settings && S.settings.lastSync) || 0;
+      syncHint = ls ? ('上次 ' + Math.max(0, Math.round((Date.now() - ls) / 60000)) + ' 分钟前') : '等待同步';
+    }
+    out += '<div class="sec"><h2>云同步</h2></div><div class="card list">' +
+      '<div class="row"><span class="em">' + (SYNC ? '☁️' : '🌫️') + '</span><span class="g">云端备份</span>' +
+      '<span class="hint">' + (SYNC ? '已连接' : '未开启') + '</span></div>' +
+      '<div class="row"><span class="em">📡</span><span class="g">同步状态</span><span class="hint">' + syncHint + '</span></div>' +
+      (SYNC ? '<div class="row" data-act="sync-now"><span class="em">🔄</span><span class="g">立即同步</span><span class="hint">手动上传一次 ›</span></div>' : '') +
+      '</div>' +
+      '<div class="empty" style="padding:8px 4px 0;text-align:left">' +
+      (SYNC ? '数据自动存到你的 GitHub 私有仓库，浏览器清空后重新打开会自动拉回来。'
+            : '用带 #s= 的专属链接打开即可开启云端备份。') + '</div>';
 
     var lastTxt;
     if (!prevOpenAt) lastTxt = '无记录（可能被浏览器清理过，或第一次打开）';
@@ -1879,6 +1978,12 @@
     if (act === 'copy-backup') { copyBackup(); return; }
     if (act === 'restore-backup') { openRestoreSheet(); return; }
     if (act === 'restore-do') { doRestore(); return; }
+    if (act === 'sync-now') {
+      if (!SYNC) { toast('未开启云同步'); return; }
+      toast('正在同步…');
+      syncPush(50);
+      return;
+    }
     if (act === 'import') { fileInput.click(); return; }
     if (act === 'reset') {
       if (confirm('清空所有打卡、日记和待办？此操作不可恢复。\n建议先导出备份。')) {
@@ -2027,6 +2132,16 @@
   save();
   if (!storageOK) setTimeout(function () { toast('当前浏览器无法长期保存数据，请勿用无痕模式'); }, 1200);
   restoreFromIDB();
+  SYNC = parseSync();
+  if (SYNC) {
+    var hadLocal = false;
+    try { hadLocal = !!localStorage.getItem(KEY); } catch (e) {}
+    syncReady = false;
+    syncPull(!hadLocal).then(function () {
+      syncReady = true;
+      if (hadLocal) syncPush(3000);
+    }, function () { syncReady = true; });
+  }
   if (navigator.storage && navigator.storage.persist) {
     try { navigator.storage.persist().catch(function () {}); } catch (e) {}
   }
