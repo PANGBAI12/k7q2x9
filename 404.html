@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<base href="/k7q2x9/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>自律打卡</title>
+<meta name="theme-color" content="#EAF6FF">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="自律打卡">
+<meta name="description" content="一个人的自律打卡本：每天打卡、连续天数、待办、日记与成长等级。">
+<link rel="stylesheet" href="app.css?v=26">
+</head>
+<body>
+<div class="app">
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="tab is-on" data-act="tab" data-tab="today">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M8.4 12.3l2.5 2.5 4.7-5"/></svg>
+      <span>今日</span>
+    </button>
+    <button class="tab" data-act="tab" data-tab="log">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.6" y="5" width="16.8" height="15.4" rx="3"/><path d="M3.6 10h16.8M8.2 3.4v3.2M15.8 3.4v3.2"/></svg>
+      <span>日志</span>
+    </button>
+    <button class="tab" data-act="tab" data-tab="rewards">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="9" width="17.2" height="11.6" rx="2.6"/><path d="M3.4 13.2h17.2M12 9v11.6"/><path d="M12 9c-1.4-2.8-5-3.4-5.8-1.2C5.4 10 8.6 9 12 9zm0 0c1.4-2.8 5-3.4 5.8-1.2C18.6 10 15.4 9 12 9z"/></svg>
+      <span>奖励</span>
+    </button>
+    <button class="tab" data-act="tab" data-tab="me">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.8 20c.9-3.6 3.7-5.6 7.2-5.6s6.3 2 7.2 5.6"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+</div>
+
+<canvas id="fx"></canvas>
+<div id="sheet-root"></div>
+<div id="toast-root"></div>
+
+<script src="app.js?v=26" defer></script>
+</body>
+</html>
