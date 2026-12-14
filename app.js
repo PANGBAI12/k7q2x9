@@ -247,7 +247,7 @@
     return decodeURIComponent(escape(atob(s)));
   }
   function parseSync() {
-    var m = /[#&]s=([^&]+)/.exec(location.hash || '');
+    var m = /[?#&]s=([^&]+)/.exec((location.search || '') + (location.hash || ''));
     if (m) {
       try {
         var cfg = JSON.parse(b64uDecode(m[1]));
